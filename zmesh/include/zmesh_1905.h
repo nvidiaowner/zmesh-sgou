@@ -69,7 +69,7 @@ extern "C" {
 #define ZMESH_TLV_STA_MAC_ADDR          0x95U
 #define ZMESH_TLV_ASSOC_STA_LINK_METRIC 0x96U
 #define ZMESH_TLV_STEERING_REQ          0x9BU
-#define ZMESH_TLV_STEERING_BTM_RPT      0x9EU
+#define ZMESH_TLV_STEERING_BTM_RPT      0x9CU
 #define ZMESH_TLV_EXT_ASSOC_STA_METRIC  0xA2U
 #define ZMESH_TLV_MULTIAP_PROFILE       0xB3U
 
@@ -83,6 +83,7 @@ extern "C" {
 #define ZMESH_1905_BAND_6G              0x04U
 #define ZMESH_MAP_SVC_CONTROLLER        0x00U
 #define ZMESH_MAP_SVC_AGENT             0x01U
+#define ZMESH_MAP_PROFILE_R1            0x01U
 #define ZMESH_MAP_PROFILE_R2            0x02U
 
 /* ZMesh-Ext v1 (IEEE 802 LAA OUI 02:5A:4D) */
@@ -256,7 +257,7 @@ zmesh_err_t zmesh_1905_build_autocfg_search(uint8_t *buf, size_t cap, size_t *ou
 					    uint8_t band,
 					    const struct zmesh_ext_caps_msg *opt_ext);
 zmesh_err_t zmesh_1905_build_autocfg_resp(uint8_t *buf, size_t cap, size_t *out_len,
-					  uint16_t mid, uint8_t band,
+					  uint16_t mid, uint8_t band, uint8_t prof,
 					  const struct zmesh_ext_caps_msg *opt_ext);
 zmesh_err_t zmesh_1905_build_autocfg_renew(uint8_t *buf, size_t cap, size_t *out_len,
 					   uint16_t mid, const uint8_t al_mac[6],
@@ -381,7 +382,7 @@ zmesh_err_t zmesh_1905_build_assoc_sta_metrics_query(uint8_t *buf, size_t cap,
 						     size_t *out_len, uint16_t mid,
 						     const uint8_t sta_mac[6]);
 
-/* M4: Multi-AP 0x8015 Client Steering BTM Report (TLV 0x9E) builder & parser */
+/* M4: Multi-AP 0x8015 Client Steering BTM Report (TLV 0x9C) builder & parser */
 zmesh_err_t zmesh_1905_build_btm_report(uint8_t *buf, size_t cap, size_t *out_len,
 					uint16_t mid,
 					const struct zmesh_btm_report_ev *ev);

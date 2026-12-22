@@ -69,9 +69,19 @@ static zmesh_err_t zte_oem_decode(const struct zmesh_rx_frame *rx,
 	if (!ev->node.model[0])
 		(void)snprintf(ev->node.model, sizeof(ev->node.model), "ZTE-OEM-v%u", (unsigned)ver);
 	(void)snprintf(ev->node.proto_id, sizeof(ev->node.proto_id), "zte_oem");
-	ev->node.role = ZMESH_ROLE_AGENT;
+	/* The same OUI is advertised by both roles, even before onboarding. */
+	ev->node.role = ZMESH_ROLE_AUTO;
+	if (rx->msg_type == ZMESH_CMDU_AP_AUTOCFG_RENEW ||
+	    rx->msg_type == ZMESH_CMDU_AP_AUTOCFG_RESP)
+		ev->node.role = ZMESH_ROLE_CONTROLLER;
+	else if (rx->msg_type == ZMESH_CMDU_AP_AUTOCFG_SEARCH)
+		ev->node.role = ZMESH_ROLE_AGENT;
+	else if (rx->tlvs) {
+		const struct zmesh_tlv_span *svc = zmesh_tlv_find(rx->tlvs, ZMESH_TLV_SUPPORTED_SERVICE);
+		if (svc && svc->len == 2 && svc->val[0] == 1 && svc->val[1] == ZMESH_MAP_SVC_AGENT)
+			ev->node.role = ZMESH_ROLE_AGENT;
+	}
 	ev->node.light_state = -1;
-	ev->node.caps_mask |= ZMESH_CAP_STEER;
 	ev->node.backhaul = ZMESH_LINK_WIRED;
 	ev->node.online = true;
 	ev->node.last_seen_ms = zmesh_mono_ms();

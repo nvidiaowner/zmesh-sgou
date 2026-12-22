@@ -109,6 +109,17 @@ start_service() {
 	fi
 
 	procd_open_instance zmeshd
+	local pair_peer mac section band ch mode
+	config_get pair_peer global pair_peer
+	[ -z "$pair_peer" ] || procd_set_param env ZMESH_PAIR_PEER="$pair_peer"
+	for mac in $pair_peer; do
+		section="node_$(echo "$mac" | tr 'A-F:' 'a-f_')"
+		for band in 2g 5g; do
+			config_get ch "$section" "band_${band}_channel"
+			config_get mode "$section" "band_${band}_htmode"
+			[ -n "$ch" ] && [ -n "$mode" ] && procd_append_param env "ZMESH_${section}_${band}=$ch $mode"
+		done
+	done
 	procd_set_param command "$PROG" \
 		--sock "$SOCK_PATH" \
 		--config "$CONF_JSON" \

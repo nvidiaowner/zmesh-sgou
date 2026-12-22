@@ -567,6 +567,12 @@ return view.extend({
 			} else {
 				var txTone = n.blocked ? 'err' : (!isOnline ? 'muted' : (n.tx_status === 'rolled_back' ? 'warn' : 'ok'));
 				var txText = n.blocked ? _('Isolated') : (!isOnline ? _('Offline') : (n.tx_status === 'rolled_back' ? _('Config Rolled Back') : (n.tx_status === 'applying' ? _('Syncing...') : _('Synced'))));
+				if (isOnline && n.tx_status === 'ssid_match')
+					txText = _('双频 SSID 已核对');
+				if (isOnline && n.tx_status === 'unverified') {
+					txText = _('双频 SSID 未核实');
+					txTone = 'warn';
+				}
 				badges.push(api.pill(txTone, txText));
 			}
 

@@ -415,6 +415,18 @@ static void test_stateful_dispatch_and_1905_tlvs(void)
 		assert(strcmp(nd.radios[0].ssid, "ZMesh") == 0);
 	}
 
+	/* BE7200 reports 80 and 80+80 with the same center, then primary 149. */
+	{
+		const uint8_t op[] = { 'M','A','P','5','G','L', 4, 128,155, 130,155, 124,149, 125,149, 20 };
+		memset(&nd, 0, sizeof(nd));
+		zmesh_cmdu_init(&w, buf, sizeof(buf), 0x8008, 10U, ZMESH_1905_FLAG_LAST_FRAG);
+		assert(zmesh_cmdu_put_tlv(&w, 0x8F, op, sizeof(op)) == ZMESH_OK);
+		assert(zmesh_cmdu_finish(&w, &blen) == ZMESH_OK);
+		assert(zmesh_cmdu_parse(buf, blen, &hdr, &tlvs) == ZMESH_OK);
+		zmesh_1905_extract_topo_tlvs(&tlvs, &nd);
+		assert(nd.radios[0].channel == 149 && nd.radios[0].bw_mhz == 80);
+	}
+
 	/* Verify 0x96 Associated STA Link Metrics parsing */
 	{
 		const uint8_t t96[26] = {

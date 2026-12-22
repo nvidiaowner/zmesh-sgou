@@ -33,6 +33,8 @@ static void test_m2_r1_nr_encoding_and_opclass(void)
 	assert(zmesh_calc_global_opclass(0U, 6U, 20U) == 81U);
 	assert(zmesh_calc_global_opclass(0U, 14U, 20U) == 82U);
 	assert(zmesh_calc_global_opclass(1U, 36U, 80U) == 115U);
+	assert(zmesh_calc_global_opclass(1U, 50U, 160U) == 129U);
+	assert(zmesh_calc_global_opclass(1U, 155U, 80U) == 128U);
 	assert(zmesh_calc_global_opclass(1U, 52U, 80U) == 118U);
 	assert(zmesh_calc_global_opclass(1U, 100U, 160U) == 121U);
 	assert(zmesh_calc_global_opclass(1U, 149U, 80U) == 124U);

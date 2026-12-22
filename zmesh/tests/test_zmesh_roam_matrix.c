@@ -12,7 +12,7 @@
  *           (never ASCII ruid), local hostapd / owrt_ubus / zmesh_ext Top-3 32-hex
  *           candidates + dynamic disassociation_imminent + 16B v1.1 backward compat.
  *  - M4-R3: AiMesh Phase-1 BLOCK_TIME:0 / Phase-2 BLOCK_TIME:3 (zero 10s lockout),
- *           0x8015 (TLV 0x9E) 3x reject -> 45s / 120s / 1800s exponential backoff,
+ *           0x8015 (TLV 0x9C) 3x reject -> 45s / 120s / 1800s exponential backoff,
  *           -58 dBm signal recovery auto-unlock, 30s post-accept stability lock,
  *           and <= -84 dBm + <= 6 Mbps >= 6s Phase-2 Hard BTM gate.
  *  - M4-R4: Midpoint dwell (-70/-73 dBm vs -68 dBm, < 8 dB hysteresis) over 600s ->
@@ -770,7 +770,7 @@ static void test_m4_r1_r2_seven_protocol_matrix(void)
 
 /*
  * M4-R3 & M4-R4:
- *  - 0x8015 (TLV 0x9E) 3x reject -> 45s / 120s / 1800s exponential backoff + -58 dBm unlock
+ *  - 0x8015 (TLV 0x9C) 3x reject -> 45s / 120s / 1800s exponential backoff + -58 dBm unlock
  *  - Post-accept 30s stability lock preserved under -55 dBm post-roam signal
  *  - Phase-2 Hard BTM gate (<= -84 dBm & <= 6 Mbps for >= 6000 ms)
  *  - 600s midpoint dwell (-70/-73 dBm vs -68 dBm, < 8 dB hysteresis) -> 0 active steers
@@ -835,13 +835,15 @@ static void test_m4_r3_r4_backoff_hysteresis_and_killswitch(void)
 	assert(st->roam.soft_btm_sent == 1U && st->roam.hard_btm_sent == 0U);
 	assert(count_l2_to(al_n1, ZMESH_CMDU_CLIENT_STEER_REQ) == 1U);
 
-	/* Reject #1 via real 0x8015 (TLV 0x9E) status_code=1 -> 45s backoff */
+	/* Reject #1 via real 0x8015 (TLV 0x9C) status_code=1 -> 45s backoff */
 	memset(&bev, 0, sizeof(bev));
 	memcpy(bev.src_bssid, bss_n1, 6U);
 	memcpy(bev.sta_mac, sta_stub, 6U);
 	bev.status_code = 1U;
 	assert(zmesh_1905_build_btm_report(cmdu, sizeof(cmdu), &clen, 1U, &bev) == ZMESH_OK);
+	assert(cmdu[ZMESH_1905_HDR_LEN] == 0x9C);
 	assert(process_rx_cmdu(st, al_n1, ctrl_mac, ZMESH_ETH_P_1905, cmdu, clen, NULL) == ZMESH_OK);
+	assert(count_l2_to(al_n1, ZMESH_CMDU_1905_ACK) == 1U);
 	/* Re-stamp simulated clock t because process_rx_cmdu uses wall mono_ms */
 	zmeshd_roam_find_sta(&st->roam, sta_stub)->cooldown_until_ms = t + 45000ULL;
 

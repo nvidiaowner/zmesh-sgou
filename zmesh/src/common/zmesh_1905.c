@@ -1047,9 +1047,10 @@ void zmesh_1905_extract_topo_tlvs(const struct zmesh_tlv_index *tlvs,
 						r->band = 1U;
 					else if (oc >= 81U && oc <= 84U)
 						r->band = 0U;
-					if (ch > 0U && r->channel == 0U)
+					if (ch > 0U && (r->channel == 0U || bw == 20U))
 						r->channel = ch;
-					if (bw > best_bw)
+					/* Class 130 is 80+80, not a contiguous 160 MHz channel. */
+					if (bw > best_bw && (oc != 130U || noc == 1U))
 						best_bw = bw;
 				}
 				if (best_bw > 0U) {
@@ -1185,13 +1186,12 @@ zmesh_err_t zmesh_1905_build_autocfg_search(uint8_t *buf, size_t cap, size_t *ou
 }
 
 zmesh_err_t zmesh_1905_build_autocfg_resp(uint8_t *buf, size_t cap, size_t *out_len,
-					  uint16_t mid, uint8_t band,
+					  uint16_t mid, uint8_t band, uint8_t prof,
 					  const struct zmesh_ext_caps_msg *opt_ext)
 {
 	struct zmesh_cmdu_writer w;
 	uint8_t role = ZMESH_1905_ROLE_REGISTRAR;
 	uint8_t svc[2] = { 1U, ZMESH_MAP_SVC_CONTROLLER };
-	uint8_t prof = ZMESH_MAP_PROFILE_R2;
 
 	zmesh_cmdu_init(&w, buf, cap, ZMESH_CMDU_AP_AUTOCFG_RESP, mid,
 			ZMESH_1905_FLAG_LAST_FRAG);
@@ -1292,6 +1292,8 @@ zmesh_err_t zmesh_1905_parse_btm_report(const struct zmesh_tlv_index *tlvs,
 	if (!tlvs || !out)
 		return ZMESH_ERR_INVAL;
 	sp = zmesh_tlv_find(tlvs, ZMESH_TLV_STEERING_BTM_RPT);
+	if (!sp) /* Earlier ZMesh agents used 0x9E inside 0x8015. */
+		sp = zmesh_tlv_find(tlvs, 0x9EU);
 	if (!sp || sp->len < 13U)
 		return ZMESH_ERR_NOENT;
 	memset(out, 0, sizeof(*out));
@@ -2117,7 +2119,12 @@ bool zmesh_is_verified_unicast_bssid(const uint8_t mac[6])
 
 uint8_t zmesh_calc_global_opclass(uint8_t band, uint8_t ch, uint16_t bw_mhz)
 {
-	(void)bw_mhz;
+	/* Wide-channel reports can use the center instead of a primary channel. */
+	if (band == 1U && bw_mhz == 160U && (ch == 50U || ch == 114U || ch == 163U))
+		return 129U;
+	if (band == 1U && bw_mhz == 80U && (ch == 42U || ch == 58U || ch == 106U ||
+	    ch == 122U || ch == 138U || ch == 155U || ch == 171U))
+		return 128U;
 	if (band == 2U || (band != 0U && ch > 177U)) {
 		return (ch == 2U) ? 136U : 131U;
 	}
@@ -2529,7 +2536,8 @@ bool zmesh_1905_parse_ext_sta_link_metrics(const uint8_t *val, size_t len,
 {
 	uint32_t dl_kbps, ul_kbps, dl_m, ul_m;
 
-	if (!val || len < 7U || val[6] == 0U || len < 29U)
+	/* A 34-byte STA traffic counter record has no BSSID. */
+	if (!val || len < 7U || val[6] == 0U || len != 7U + 22U * val[6])
 		return false;
 	if (sta_mac_out)
 		memcpy(sta_mac_out, val, 6U);

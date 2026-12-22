@@ -131,6 +131,11 @@ static void test_m3_r1_rcpi_sanitization_and_1905_telemetry(void)
 	assert(zmesh_1905_parse_ext_sta_link_metrics(tlva2, sizeof(tlva2),
 						     smac, bmac, &dlm, &ulm));
 	assert(dlm == 1200U && ulm == 600U);
+	uint8_t traffic[34] = { 0 };
+	memcpy(traffic, sta, 6U);
+	traffic[6] = 1;
+	assert(!zmesh_1905_parse_ext_sta_link_metrics(traffic, sizeof(traffic),
+						      smac, bmac, &dlm, &ulm));
 
 	zmeshd_state_free(st);
 }
