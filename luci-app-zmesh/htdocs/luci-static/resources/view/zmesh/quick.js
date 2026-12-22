@@ -12,7 +12,7 @@ function wiredEditor(cfg, dash) {
 	function field(id, label, secret) {
 		var input = E('input', { 'id': id, 'class': 'zmesh-input',
 			'type': secret ? 'password' : 'text', 'autocomplete': secret ? 'new-password' : 'off',
-			'placeholder': secret ? '留空保留现有密码' : '', 'value': secret ? '' : cfg[id] || '' });
+			'placeholder': secret ? _('Leave blank to keep the current password') : '', 'value': secret ? '' : cfg[id] || '' });
 		fields[id] = input;
 		return E('div', { 'class': 'zmesh-row' }, [ E('label', { 'for': id }, label), input ]);
 	}
@@ -20,7 +20,7 @@ function wiredEditor(cfg, dash) {
 		return E('div', { 'class': 'zmesh-card' }, [
 			E('div', { 'class': 'zmesh-form' }, [
 				E('h3', { 'class': 'zmesh-title' }, title),
-				field('ssid' + suffix, '无线名称', false), field('key' + suffix, '新密码', true)
+				field('ssid' + suffix, _('Network name'), false), field('key' + suffix, _('New password'), true)
 			])
 		]);
 	}
@@ -31,18 +31,18 @@ function wiredEditor(cfg, dash) {
 		});
 		var rows = (s.delivery || []).map(function(d) {
 			var n = peers.find(function(item) { return item.al_mac === d.mac; });
-			var sent = d.revision === s.config_revision ? ['未下发', '仅 2.4 GHz', '仅 5 GHz', '双频 M2 已发'][d.m2_mask] : '待下发';
+			var sent = d.revision === s.config_revision ? [_('Not sent'), _('2.4 GHz only'), _('5 GHz only'), _('M2 sent on both bands')][d.m2_mask] : _('Pending');
 			if (d.revision === s.config_revision && d.m2_mask === 3 && !d.topology_checked)
-				sent += '，等待拓扑回报';
+				sent += ' · ' + _('Waiting for topology');
 			return E('div', { 'class': 'zmesh-row' }, [
 				E('strong', {}, n && n.alias || d.mac),
-				E('span', {}, [ !d.online ? '离线' : (d.ssid_match ? '双频名称一致' : '等待名称核对'),
-					sent, d.last_wsc ? new Date(d.last_wsc * 1000).toLocaleString() : '暂无记录' ].join(' · '))
+				E('span', {}, [ !d.online ? _('Offline') : (d.ssid_match ? _('Both SSIDs match') : _('Checking SSIDs')),
+					sent, d.last_wsc_mono_ms ? _('Last WSC: %ds ago').format(Math.floor((s.now_mono_ms - d.last_wsc_mono_ms) / 1000)) : _('No WSC this session') ].join(' · '))
 			]);
 		});
-		var label = !s.config_revision ? '控制器未就绪' : '配置版本 ' + s.config_revision;
-		if (busy) label += ' · 正在下发第 ' + s.renewing + ' 台';
-		if (s.renew_failed) label += ' · 下发中断，请检查节点后重试或回退';
+		var label = !s.config_revision ? _('Controller not ready') : _('Configuration revision %d').format(s.config_revision);
+		if (busy) label += ' · ' + _('Updating node %d').format(s.renewing);
+		if (s.renew_failed) label += ' · ' + _('Update interrupted. Check the nodes, then retry or roll back.');
 		dom.content(status, [ E('h3', { 'class': 'zmesh-title' }, label) ].concat(rows));
 		if (busy) window.setTimeout(refresh, 2000);
 	}
@@ -54,19 +54,19 @@ function wiredEditor(cfg, dash) {
 				fields.ssid_5g.value = next.ssid_5g || '';
 			}
 			renderStatus(next.dual || {});
-		}).catch(function() { message.textContent = '读取状态失败，请刷新页面。'; });
+		}).catch(function() { message.textContent = _('Could not read status. Refresh the page.'); });
 	}
 	function action(name, title) {
 		var btn = E('button', { 'type': 'button', 'class': 'zmesh-btn' + (name === 'apply' ? ' zmesh-btn-primary' : ''),
 			'click': function() {
-				if (!window.confirm(title + '？副路由会依次更新，无线终端可能短暂掉线。')) return;
+				if (!window.confirm(title + '? ' + _('Nodes will update in order. Wireless clients may disconnect briefly.'))) return;
 				var data = { renew_action: name };
 				if (name === 'apply') Object.keys(fields).forEach(function(k) { data[k] = fields[k].value; });
 				buttons.forEach(function(b) { b.disabled = true; });
 				api.saveQuick(data).then(function(r) {
-					if (!r.ok) throw new Error(r.error || '下发失败');
+					if (!r.ok) throw new Error(r.error || _('Update failed'));
 					fields.key.value = fields.key_5g.value = '';
-					message.textContent = '请求已提交。请用终端重连确认密码生效。';
+					message.textContent = _('Request submitted. Reconnect a client to verify the password.');
 				}).catch(function(e) { message.textContent = e.message; }).finally(refresh);
 			}
 		}, title);
@@ -76,14 +76,14 @@ function wiredEditor(cfg, dash) {
 	}
 	var page = E('div', { 'class': 'zmesh-root' }, [
 		E('div', { 'class': 'zmesh-card' }, [
-			E('h2', { 'style': 'margin-top:0' }, cfg.dual.controller_only ? '有线主控 · 双频配置' : '双频副路由配置'),
-			E('p', {}, '按下列顺序更新副路由。改密后请在两个频段分别重连，确认新密码生效。'),
+			E('h2', { 'style': 'margin-top:0' }, cfg.dual.controller_only ? _('Wired controller · Dual-band settings') : _('Dual-band agent settings')),
+			E('p', {}, _('Nodes update in the order shown. After changing passwords, reconnect on each band to verify them.')),
 			status
 		]),
 		band('', '2.4 GHz · WPA2'), band('_5g', '5 GHz · WPA3'),
 		E('div', { 'class': 'zmesh-card' }, [
 			E('div', { 'style': 'display:flex;gap:10px;flex-wrap:wrap' }, [
-				action('apply', '保存并依次下发'), action('retry', '重新下发当前版本'), action('rollback', '恢复并下发上一版')
+				action('apply', _('Save and update in order')), action('retry', _('Resend current revision')), action('rollback', _('Restore and send previous revision'))
 			]), E('div', { 'style': 'margin-top:10px' }, [ message ])
 		])
 	]);

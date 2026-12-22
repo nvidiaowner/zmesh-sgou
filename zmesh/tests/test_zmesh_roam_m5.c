@@ -363,6 +363,7 @@ static void test_m5_r2_and_r4_ucode_ft_sae_and_luci(const char *ucode_bin)
 		"const methods = mod['luci.zmesh'];\n"
 		"const cfg = methods.get_config.call();\n"
 		"if (cfg.roam_11r_mode !== 'auto' || cfg.roam_11r !== 'auto') die('get_config lost auto: ' + cfg.roam_11r_mode);\n"
+		"cfg.roam_cooldown = 60;\n"
 		"const sr = methods.save_advanced.call({ args: { payload: cfg } });\n"
 		"if (!sr?.ok) die('save_advanced failed: ' + sprintf('%%J', sr));\n"
 		"db = json(readfile('%s'));\n"
@@ -373,6 +374,7 @@ static void test_m5_r2_and_r4_ucode_ft_sae_and_luci(const char *ucode_bin)
 		"db = json(readfile('%s'));\n"
 		"if (db.zmesh.global.roam_11r !== 'auto') die('legacy save_advanced clobbered auto to ' + db.zmesh.global.roam_11r);\n"
 		"if (db.zmesh.global.roam_hysteresis !== '9' || db.zmesh.global.roam_auto_steer !== '0') die('hyst/auto_steer not saved');\n"
+		"if (db.zmesh.global.roam_cooldown !== '60') die('cooldown lost on legacy save');\n"
 		"const rs = methods.get_roam_status.call();\n"
 		"if (!rs?.ok || rs.effective_11r !== false || rs.ft_block_reason !== 'hetero_proto:zte_oem') die('get_roam_status mismatch');\n",
 		db_json, db_json, db_json);

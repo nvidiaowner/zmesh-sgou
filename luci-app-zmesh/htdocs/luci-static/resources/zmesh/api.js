@@ -216,27 +216,39 @@ function decorateOUI(el, mac, opts) {
 	});
 }
 
+function translateResult(result) {
+	if (result.error && typeof result.error === 'string')
+		result.error = _(result.error);
+	if (result.message && typeof result.message === 'string')
+		result.message = _(result.message);
+	return result;
+}
+
 var callGetDashboard = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'get_dashboard',
+	filter: translateResult,
 	expect: { '': {} }
 });
 
 var callGetConfig = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'get_config',
+	filter: translateResult,
 	expect: { '': {} }
 });
 
 var callGetRoamStatus = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'get_roam_status',
+	filter: translateResult,
 	expect: { '': {} }
 });
 
 var callGetDiag = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'get_diag',
+	filter: translateResult,
 	expect: { '': {} }
 });
 
@@ -244,6 +256,7 @@ var callSaveQuick = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'save_quick',
 	params: [ 'payload' ],
+	filter: translateResult,
 	expect: { '': {} }
 });
 
@@ -251,6 +264,7 @@ var callSaveNodeOverride = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'save_node_override',
 	params: [ 'payload' ],
+	filter: translateResult,
 	expect: { '': {} }
 });
 
@@ -258,6 +272,7 @@ var callSaveAdvanced = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'save_advanced',
 	params: [ 'payload' ],
+	filter: translateResult,
 	expect: { '': {} }
 });
 
@@ -265,6 +280,7 @@ var callMeshAction = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'mesh_action',
 	params: [ 'payload' ],
+	filter: translateResult,
 	expect: { '': {} }
 });
 
@@ -272,6 +288,7 @@ var callClientAction = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'client_action',
 	params: [ 'payload' ],
+	filter: translateResult,
 	expect: { '': {} }
 });
 
@@ -279,12 +296,14 @@ var callNodeUpgrade = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'node_upgrade',
 	params: [ 'payload' ],
+	filter: translateResult,
 	expect: { '': {} }
 });
 
 var callUpgradeStatus = rpc.declare({
 	object: 'luci.zmesh',
 	method: 'upgrade_status',
+	filter: translateResult,
 	expect: { '': {} }
 });
 

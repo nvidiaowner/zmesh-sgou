@@ -568,9 +568,9 @@ return view.extend({
 				var txTone = n.blocked ? 'err' : (!isOnline ? 'muted' : (n.tx_status === 'rolled_back' ? 'warn' : 'ok'));
 				var txText = n.blocked ? _('Isolated') : (!isOnline ? _('Offline') : (n.tx_status === 'rolled_back' ? _('Config Rolled Back') : (n.tx_status === 'applying' ? _('Syncing...') : _('Synced'))));
 				if (isOnline && n.tx_status === 'ssid_match')
-					txText = _('双频 SSID 已核对');
+					txText = _('Both SSIDs verified');
 				if (isOnline && n.tx_status === 'unverified') {
-					txText = _('双频 SSID 未核实');
+					txText = _('Dual-band SSIDs unverified');
 					txTone = 'warn';
 				}
 				badges.push(api.pill(txTone, txText));
@@ -587,7 +587,7 @@ return view.extend({
 					var bKey = normBandKey(r);
 					var bTag = (bKey === '5gh') ? '5G-H' : ((r.subband === '5gl') ? '5G-L' : (bKey === '2g' ? '2.4G' : bKey.toUpperCase()));
 					var utilStr = (r.chan_util_pct && Number(r.chan_util_pct) > 0) ? (' · ' + _('Load') + ' ' + r.chan_util_pct + '%') : '';
-					var pwrStr = r.txpower_label ? _(r.txpower_label) : ((r.txpower && Number(r.txpower) > 0) ? (r.txpower + 'dBm') : _('功率未上报'));
+					var pwrStr = r.txpower_label ? _(r.txpower_label) : ((r.txpower && Number(r.txpower) > 0) ? (r.txpower + 'dBm') : _('Power not reported'));
 					return bTag + ': ' + (r.disabled ? _('Disabled') : ('CH ' + r.channel + ' · ' + r.htmode + ' · ' + pwrStr + utilStr));
 				}).join('  |  ') || _('Waiting for wireless radio capability report...');
 			}
@@ -599,7 +599,7 @@ return view.extend({
 			var ledStatus = (n.light_state === 1 || n.light_state === 0 || n.led_state === 'on' || n.led_state === 'off') ?
 				((' ' + _('· LED:') + ' ') + ((n.light_state === 1 || n.led_state === 'on') ? _('Always On') : _('Turned Off'))) : '';
 			var fwStatus = n.fw_ver ? ((' ' + _('· Firmware:') + ' ') + n.fw_ver) :
-				(n.proto_id === 'zte_oem' ? ' · 固件版本：未上报' : '');
+				(n.proto_id === 'zte_oem' ? ' · ' + _('Firmware version not reported') : '');
 			var portStrip = api.renderPortStrip(n.ports);
 			var fttrMetaLine = '';
 			if (isFttr && n.fttr_sn) {

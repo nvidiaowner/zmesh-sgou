@@ -24,7 +24,7 @@ extern "C" {
 #define ZMESH_ROAM_POLL_STEADY_MS    2000ULL
 #define ZMESH_ROAM_ASSOC_GRACE_MS    8000ULL
 #define ZMESH_ROAM_MLO_WINDOW_MS     4500ULL
-#define ZMESH_ROAM_ACCEPT_LOCK_MS    10000ULL
+#define ZMESH_ROAM_DEFAULT_COOLDOWN_SEC 45U
 #define ZMESH_ROAM_INFLIGHT_WAIT_MS  12000ULL
 #define ZMESH_ROAM_HARD_DWELL_MS     6000ULL
 #define ZMESH_ROAM_BACKOFF_1_MS      45000ULL
@@ -122,6 +122,7 @@ struct zmesh_roam_steer_plan {
 };
 
 struct zmeshd_roam_engine {
+	uint64_t cooldown_ms;
 	struct zmesh_sta_track_entry sta_cache[ZMESH_STA_CACHE_SLOTS];
 	struct zmesh_node_tel_sched  node_sched[ZMESH_MAX_NODES];
 	int8_t                       adj_roam_weight[ZMESH_ROAM_ADJ_SLOTS][ZMESH_ROAM_ADJ_SLOTS];

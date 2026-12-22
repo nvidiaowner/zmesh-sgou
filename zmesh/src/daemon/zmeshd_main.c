@@ -154,7 +154,7 @@ struct zmeshd_state {
 	unsigned                   revision;
 	struct {
 		unsigned revision, sent;
-		long last_wsc;
+		uint64_t last_wsc_mono_ms;
 		bool matched;
 	} delivery[ZMESH_MAX_NODES];
 	size_t                     renewing; /* one-based peer index, zero when idle */
@@ -356,7 +356,7 @@ static void init_default_roam_cfg(struct zmeshd_roam_cfg *rc)
 	rc->roam_rssi_5g        = -74;
 	rc->roam_rssi_threshold = -74;
 	rc->roam_hysteresis     = 8;
-	rc->roam_cooldown_sec   = 45U;
+	rc->roam_cooldown_sec   = ZMESH_ROAM_DEFAULT_COOLDOWN_SEC;
 	rc->roam_auto_steer     = true;
 	rc->roam_force          = false;
 	rc->fast_roam_offload   = true;
@@ -452,6 +452,7 @@ static bool load_json_config(struct zmeshd_state *st, const char *conf_path)
 		st->roam_cfg.roam_hysteresis = (int8_t)iv;
 	if (json_get_int(buf, "roam_cooldown", &iv) && iv >= 5 && iv <= 3600)
 		st->roam_cfg.roam_cooldown_sec = (uint16_t)iv;
+	st->roam.cooldown_ms = st->roam_cfg.roam_cooldown_sec * 1000ULL;
 	if (json_get_bool(buf, "roam_auto_steer", &bv))
 		st->roam_cfg.roam_auto_steer = bv;
 	if (json_get_bool(buf, "roam_force", &bv))
@@ -2764,7 +2765,7 @@ static void zmeshd_run_roam_arbitrator_tick(struct zmeshd_state *st, uint64_t no
 				     ZMESH_ROAM_MAX_PLANS_TICK);
 	for (p = 0U; p < pcnt; ++p) {
 		struct zmesh_roam_steer_plan *pl = &st->roam.plan_scratch[p];
-		if (st->pair_peer_count && !st->roam_cfg.roam_force &&
+		if (!st->roam_cfg.roam_force &&
 		    (pl->req.steer_flags & ZMESH_STEER_F_HARD)) {
 			pl->req.steer_flags = ZMESH_STEER_F_SOFT;
 			pl->req.disassoc_timer = 0;
@@ -3262,7 +3263,7 @@ static void save_delivery(struct zmeshd_state *st)
 		char mac[18];
 		zmesh_format_mac(st->pair_peers[i], mac);
 		fprintf(fp, "%s %u %u %ld %d\n", mac, st->delivery[i].revision,
-			st->delivery[i].sent, st->delivery[i].last_wsc, st->delivery[i].matched);
+			st->delivery[i].sent, 0L, st->delivery[i].matched);
 	}
 	bool ok = !ferror(fp);
 	if (fclose(fp) == 0 && ok)
@@ -3286,7 +3287,7 @@ static void restore_delivery(struct zmeshd_state *st)
 				continue;
 			st->delivery[i].revision = rev;
 			st->delivery[i].sent = sent;
-			st->delivery[i].last_wsc = when;
+			/* Legacy Unix seconds cannot be restored as monotonic time. */
 			st->delivery[i].matched = matched;
 		}
 	}
@@ -3301,6 +3302,7 @@ static void renew_peer(struct zmeshd_state *st, size_t i)
 	}
 	st->renewing = i + 1;
 	st->renew_deadline = zmesh_mono_ms() + 45000;
+	st->delivery[i].last_wsc_mono_ms = 0;
 	st->delivery[i].sent = 0;
 	st->delivery[i].matched = false;
 	for (uint8_t band = 0; band < 2; ++band) {
@@ -3434,7 +3436,7 @@ static void handle_rx_wsc_m1(struct zmeshd_state *st, const uint8_t src_mac[6],
 				st->delivery[i].sent = 0;
 			st->delivery[i].revision = st->revision;
 			st->delivery[i].sent |= st->wsc_sess.peer_rf_bands;
-			st->delivery[i].last_wsc = (long)time(NULL);
+			st->delivery[i].last_wsc_mono_ms = zmesh_mono_ms();
 			st->delivery[i].matched = false;
 			save_delivery(st);
 		}
@@ -3970,7 +3972,7 @@ static void format_roam_stats(const struct zmeshd_state *st, char *out, size_t s
 		       "\"association_hooks\":%llu,\"port_hooks\":%llu,\"btm_accepted\":%llu,\"btm_rejected\":%llu,"
 		       "\"reactive_migrations\":%llu,"
 		       "\"fdb_flushes\":%llu,\"rarp_sent\":%llu,"
-		       "\"last_mac\":\"%s\",\"last_ts_ms\":%llu}",
+		       "\"last_mac\":\"%s\",\"last_mono_ms\":%llu}",
 		       (unsigned long long)(st->association_roams + st->port_roams),
 		       (unsigned long long)(st->association_hooks + st->port_hooks),
 		       (unsigned long long)st->association_roams, (unsigned long long)st->port_roams,
@@ -4037,18 +4039,18 @@ static void rpc_handle_status(struct zmeshd_state *st, char *resp, size_t resp_s
 		       (unsigned long long)st->wsc_handshakes,
 		       (unsigned long long)st->rpc_count);
 	size_t pos = strlen(resp);
-	if (pos == 0 || pos + 32 + 200 * st->pair_peer_count >= resp_sz)
+	if (pos == 0 || pos + 64 + 200 * st->pair_peer_count >= resp_sz)
 		return;
-	pos += snprintf(resp + pos, resp_sz - pos, ",\"delivery\":[");
+	pos += snprintf(resp + pos, resp_sz - pos, ",\"now_mono_ms\":%llu,\"delivery\":[", (unsigned long long)zmesh_mono_ms());
 	for (i = 0; i < st->pair_peer_count; ++i) {
 		zmesh_format_mac(st->pair_peers[i], al_mac_s);
 		int idx = find_node_idx(st, st->pair_peers[i]);
 		bool online = idx >= 0 && st->nodes[idx].online;
 		pos += snprintf(resp + pos, resp_sz - pos,
-			"%s{\"mac\":\"%s\",\"revision\":%u,\"m2_mask\":%u,\"last_wsc\":%ld,"
+			"%s{\"mac\":\"%s\",\"revision\":%u,\"m2_mask\":%u,\"last_wsc_mono_ms\":%llu,"
 			"\"topology_checked\":%s,\"online\":%s,\"ssid_match\":%s}",
 			i ? "," : "", al_mac_s, st->delivery[i].revision, st->delivery[i].sent,
-			st->delivery[i].last_wsc, st->delivery[i].matched ? "true" : "false",
+			(unsigned long long)st->delivery[i].last_wsc_mono_ms, st->delivery[i].matched ? "true" : "false",
 			online ? "true" : "false",
 			online && !strcmp(st->nodes[idx].tx_status, "ssid_match") ? "true" : "false");
 	}
@@ -4383,7 +4385,7 @@ static void format_roam_status_json(struct zmeshd_state *st, char *out, size_t o
 		"{\"effective_11r\":%s,\"roam_11r_mode\":\"%s\",\"mdid\":\"%04x\","
 		"\"has_hetero_nodes\":%s,\"ft_block_reason\":\"%s\",\"ft_transitions\":%llu,"
 		"\"roam_11k\":%s,\"roam_11v\":%s,\"band_steering\":%s,"
-		"\"roam_auto_steer\":%s,\"roam_hysteresis\":%d,"
+		"\"roam_auto_steer\":%s,\"roam_hysteresis\":%d,\"roam_cooldown\":%u,\"roam_force\":%s,"
 		"\"roam_rssi_2g\":%d,\"roam_rssi_5g\":%d,\"fast_roam_offload\":%s,"
 		"\"local_radios\":[",
 		st->effective_11r ? "true" : "false",
@@ -4397,6 +4399,7 @@ static void format_roam_status_json(struct zmeshd_state *st, char *out, size_t o
 		st->roam_cfg.band_steering ? "true" : "false",
 		st->roam_cfg.roam_auto_steer ? "true" : "false",
 		(int)st->roam_cfg.roam_hysteresis,
+		(unsigned)(st->roam.cooldown_ms / 1000ULL), st->roam_cfg.roam_force ? "true" : "false",
 		(int)st->roam_cfg.roam_rssi_2g,
 		(int)st->roam_cfg.roam_rssi_5g,
 		st->roam_cfg.fast_roam_offload ? "true" : "false");

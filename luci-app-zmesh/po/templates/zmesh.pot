@@ -1808,9 +1808,6 @@ msgstr ""
 msgid "Target BSSID"
 msgstr ""
 
-msgid "Signal"
-msgstr ""
-
 msgid "No recent roaming or BTM steering events recorded yet."
 msgstr ""
 
@@ -1872,4 +1869,385 @@ msgid "Enable proactive Soft/Hard BTM steering (disabling keeps L0 <1ms flush an
 msgstr ""
 
 msgid "Anti-Ping-Pong Hysteresis (dB)"
+msgstr ""
+
+msgid "Both SSIDs verified"
+msgstr ""
+
+msgid "Dual-band SSIDs unverified"
+msgstr ""
+
+msgid "Power not reported"
+msgstr ""
+
+msgid "Association changes / bridge port moves"
+msgstr ""
+
+msgid "Sync failed"
+msgstr ""
+
+msgid "Update started. Check each node on the Wireless & Mesh page."
+msgstr ""
+
+msgid "Leave blank to keep the current password"
+msgstr ""
+
+msgid "Network name"
+msgstr ""
+
+msgid "New password"
+msgstr ""
+
+msgid "Not sent"
+msgstr ""
+
+msgid "2.4 GHz only"
+msgstr ""
+
+msgid "5 GHz only"
+msgstr ""
+
+msgid "M2 sent on both bands"
+msgstr ""
+
+msgid "Pending"
+msgstr ""
+
+msgid "Both SSIDs match"
+msgstr ""
+
+msgid "Checking SSIDs"
+msgstr ""
+
+msgid "Controller not ready"
+msgstr ""
+
+msgid "Could not read status. Refresh the page."
+msgstr ""
+
+msgid "Update failed"
+msgstr ""
+
+msgid "Request submitted. Reconnect a client to verify the password."
+msgstr ""
+
+msgid "Wired controller · Dual-band settings"
+msgstr ""
+
+msgid "Dual-band agent settings"
+msgstr ""
+
+msgid "Nodes update in the order shown. After changing passwords, reconnect on each band to verify them."
+msgstr ""
+
+msgid "Save and update in order"
+msgstr ""
+
+msgid "Resend current revision"
+msgstr ""
+
+msgid "Restore and send previous revision"
+msgstr ""
+
+msgid "After a roam, pause automatic steering for this client. Clients can still roam on their own. The margin compares scores, not measured signal levels."
+msgstr ""
+
+msgid "Allow a disassociation warning after at least 6 s of critical signal (−84 dBm or worse) with a higher-scoring candidate. The target signal may be estimated. Reconnection is not guaranteed."
+msgstr ""
+
+msgid "Associations"
+msgstr ""
+
+msgid "Critical Signal: Hard BTM"
+msgstr ""
+
+msgid "Port changes"
+msgstr ""
+
+msgid "Steering Cooldown (s)"
+msgstr ""
+
+msgid "Steering Score Margin"
+msgstr ""
+
+msgid "Suggest a different access point when the current signal stays weak."
+msgstr ""
+
+msgid "Cannot reach node /ubus (HTTP 80): plug uplink into sub-router LAN port or allow HTTP/ubus on WAN"
+msgstr ""
+
+msgid "Firmware version not reported"
+msgstr ""
+
+msgid "ubus Unreachable"
+msgstr ""
+
+msgid "Ignored conflicts"
+msgstr ""
+
+msgid "Configuration revision %d"
+msgstr ""
+
+msgid "Last WSC: %ds ago"
+msgstr ""
+
+msgid "No WSC this session"
+msgstr ""
+
+msgid "Nodes will update in order. Wireless clients may disconnect briefly."
+msgstr ""
+
+msgid "Update interrupted. Check the nodes, then retry or roll back."
+msgstr ""
+
+msgid "Updating node %d"
+msgstr ""
+
+msgid "Waiting for topology"
+msgstr ""
+
+msgid "zmeshd is not ready"
+msgstr ""
+
+msgid "zmesh-ctl failed"
+msgstr ""
+
+msgid "No response from zmeshd"
+msgstr ""
+
+msgid "Invalid JSON from zmeshd"
+msgstr ""
+
+msgid "zmeshd RPC error"
+msgstr ""
+
+msgid "Reopen dual-band settings"
+msgstr ""
+
+msgid "Use 1–32 bytes for the SSID and no control characters in SSIDs or passwords"
+msgstr ""
+
+msgid "Use 8–63 bytes or leave blank to keep the password"
+msgstr ""
+
+msgid "Cannot write pairing settings"
+msgstr ""
+
+msgid "Pairing or update in progress"
+msgstr ""
+
+msgid "An agent is offline. Update not started."
+msgstr ""
+
+msgid "Could not save settings or find the previous revision"
+msgstr ""
+
+msgid "Send failed. Check the connection and retry."
+msgstr ""
+
+msgid "Firmware update timed out. Check the node."
+msgstr ""
+
+msgid "Main SSID"
+msgstr ""
+
+msgid "2.4 GHz SSID"
+msgstr ""
+
+msgid "Main Wi-Fi password"
+msgstr ""
+
+msgid "2.4 GHz password"
+msgstr ""
+
+msgid "5 GHz SSID"
+msgstr ""
+
+msgid "The 5 GHz password must contain 8–63 characters"
+msgstr ""
+
+msgid "5 GHz high-band SSID"
+msgstr ""
+
+msgid "The high-band password must contain 8–63 characters"
+msgstr ""
+
+msgid "Set guest access to 0–168 hours (0 means always on)"
+msgstr ""
+
+msgid "Guest SSID"
+msgstr ""
+
+msgid "Use 8–63 characters for the guest password or leave blank for an open network"
+msgstr ""
+
+msgid "2.4 GHz IoT SSID"
+msgstr ""
+
+msgid "Use 8–63 characters for the IoT password or leave blank for an open network"
+msgstr ""
+
+msgid "You can add up to four extra SSIDs"
+msgstr ""
+
+msgid "Invalid node ID"
+msgstr ""
+
+msgid "Node SSID must not exceed 32 UTF-8 bytes"
+msgstr ""
+
+msgid "Use four hexadecimal digits for the mobility domain (e.g. 5a4d)"
+msgstr ""
+
+msgid "Roaming thresholds must be between −95 and −40 dBm"
+msgstr ""
+
+msgid "Enter a whole number of seconds from 5 to 3600"
+msgstr ""
+
+msgid "Steering score margin must be between 2 and 25"
+msgstr ""
+
+msgid "Beacon interval must be 40–1000 ms"
+msgstr ""
+
+msgid "Minimum 802.11s join RSSI must be between −95 and −40 dBm"
+msgstr ""
+
+msgid "Choose a valid 5 GHz backhaul channel (36–64, 100–144 or 149–165)"
+msgstr ""
+
+msgid "Use 8–63 characters for the SAE key or leave blank to keep it"
+msgstr ""
+
+msgid "Enter an 802.11s Mesh ID"
+msgstr ""
+
+msgid "Use 1–16 letters or digits for ZTE MarketSign (default 8000)"
+msgstr ""
+
+msgid "The access list supports up to 32 MAC addresses"
+msgstr ""
+
+msgid "Add at least one allowed client before enabling the allowlist"
+msgstr ""
+
+msgid "You can add up to eight schedule rules"
+msgstr ""
+
+msgid "Enable Mesh first"
+msgstr ""
+
+msgid "zmeshd sync failed"
+msgstr ""
+
+msgid "Invalid node MAC address"
+msgstr ""
+
+msgid "Could not unbind the remote node"
+msgstr ""
+
+msgid "Invalid node address or profile"
+msgstr ""
+
+msgid "Unsupported adoption protocol"
+msgstr ""
+
+msgid "Invalid administrator username"
+msgstr ""
+
+msgid "Administrator password cannot exceed 127 characters"
+msgstr ""
+
+msgid "Port must be between 1 and 65535"
+msgstr ""
+
+msgid "Node adoption failed"
+msgstr ""
+
+msgid "Enter a node MAC or host address"
+msgstr ""
+
+msgid "Remote LED control failed"
+msgstr ""
+
+msgid "No local status LED available"
+msgstr ""
+
+msgid "Local LED flashing for about 8 seconds"
+msgstr ""
+
+msgid "Remote locate request failed"
+msgstr ""
+
+msgid "Locate request sent"
+msgstr ""
+
+msgid "This device will restart in one second"
+msgstr ""
+
+msgid "Remote restart request failed"
+msgstr ""
+
+msgid "Restart request sent"
+msgstr ""
+
+msgid "Invalid target node ID"
+msgstr ""
+
+msgid "Cannot remove the local controller"
+msgstr ""
+
+msgid "Unknown action"
+msgstr ""
+
+msgid "Invalid client MAC address"
+msgstr ""
+
+msgid "Unsupported client action"
+msgstr ""
+
+msgid "Could not disconnect the remote client"
+msgstr ""
+
+msgid "802.11v steering request failed"
+msgstr ""
+
+msgid "Invalid binding target"
+msgstr ""
+
+msgid "Choose 2g or 5g"
+msgstr ""
+
+msgid "A firmware update is already running"
+msgstr ""
+
+msgid "Firmware size must be between 64 KB and 96 MB"
+msgstr ""
+
+msgid "Local sysupgrade ready. No changes written."
+msgstr ""
+
+msgid "Invalid OpenWrt/ZWRT firmware"
+msgstr ""
+
+msgid "Firmware verified. The router will flash and restart in about 120 seconds. Keep power connected."
+msgstr ""
+
+msgid "Node not found"
+msgstr ""
+
+msgid "This protocol does not support centralized firmware updates"
+msgstr ""
+
+msgid "Cannot resolve the TP-Link LAN address. Check that the node is online."
+msgstr ""
+
+msgid "TP-Link upgrade probe failed"
+msgstr ""
+
+msgid "Starting TP-Link firmware transfer…"
+msgstr ""
+
+msgid "TP-Link firmware transfer started"
 msgstr ""

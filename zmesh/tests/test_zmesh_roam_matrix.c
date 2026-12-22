@@ -880,14 +880,20 @@ static void test_m4_r3_r4_backoff_hysteresis_and_killswitch(void)
 	assert(zmeshd_roam_find_sta(&st->roam, sta_stub)->reject_streak == 0U);
 	assert(zmeshd_roam_find_sta(&st->roam, sta_stub)->cooldown_until_ms == 0ULL);
 
-	/* Verify status_code=0 accept locks ZMESH_ROAM_ACCEPT_LOCK_MS stability even at -55 dBm! */
+	/* Verify status_code=0 accept locks steering stability even at -55 dBm! */
 	zmeshd_roam_on_btm_report(&st->roam, sta_stub, 0U, bss_n2, t + 15000ULL);
 	cli.signal_dbm = -55;
 	(void)zmeshd_roam_observe_sta(&st->roam, al_n1, 0, &cli, -76, -72, t + 16000ULL);
-	assert(zmeshd_roam_find_sta(&st->roam, sta_stub)->cooldown_until_ms == t + 15000ULL + ZMESH_ROAM_ACCEPT_LOCK_MS);
+	assert(zmeshd_roam_find_sta(&st->roam, sta_stub)->cooldown_until_ms == t + 15000ULL + st->roam.cooldown_ms);
+	st->roam.cooldown_ms = 60000ULL;
+	uint64_t accepted = st->roam.btm_accepted;
+	zmeshd_roam_record_transition(&st->roam, 1, 2, sta_stub, al_n1, cli.bssid, al_n2, bss_n2, t + 17000ULL);
+	assert(st->roam.btm_accepted == accepted);
+	assert(zmeshd_roam_find_sta(&st->roam, sta_stub)->cooldown_until_ms == t + 77000ULL);
 
 	/* Verify Phase-2 Hard BTM activates ONLY at <= -84 dBm & <= 6 Mbps for >= 6000 ms */
-	t += 60000ULL;
+	t += 80000ULL;
+	st->roam_cfg.roam_force = true;
 	cli.signal_dbm = -89;
 	cli.tx_mbps = 6U;
 	cli.rx_mbps = 6U;

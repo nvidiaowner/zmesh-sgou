@@ -953,19 +953,19 @@ msgid "Enable Mesh"
 msgstr "启用 Mesh"
 
 msgid "Mesh Architecture"
-msgstr "组网模式"
+msgstr "组网模式 / Mesh Architecture"
 
 msgid "Node Role"
-msgstr "节点角色"
+msgstr "节点角色 / Node Role"
 
 msgid "Wireless Backhaul Pairing Support"
-msgstr "无线回程配对支持"
+msgstr "无线回程配对支持 / Wireless Backhaul Pairing Support"
 
 msgid "Enable hidden wireless backhaul interface for button-pairing EasyMesh, TP-Link Mesh+, and ZTE agent nodes"
 msgstr "启用隐藏无线回程接口，支持 EasyMesh、TP-Link 易展及中兴子节点按键配对接入"
 
 msgid "Agent WAN Port Auto-Bridge"
-msgstr "子节点 WAN 口盲插"
+msgstr "子节点 WAN 口盲插 / Agent WAN Port Auto-Bridge"
 
 msgid "When joining as an agent, automatically bridge the WAN port into br-lan if the uplink cable is plugged into WAN"
 msgstr "作为子节点接入时，若上联网线插在 WAN 口则自动并入局域网网桥"
@@ -977,7 +977,7 @@ msgid "Configure Main Wi-Fi, IoT, and Guest networks; synced to joined agents up
 msgstr "配置主 Wi-Fi、IoT 与访客网络，保存后同步至已接入的子节点"
 
 msgid "Smart Connect (Dual-Band Merge)"
-msgstr "双频合一"
+msgstr "双频合一 / Smart Connect (Dual-Band Merge)"
 
 msgid "When disabled, you can configure 2.4G and 5G"
 msgstr "关闭后可分别为 2.4G 和 5G"
@@ -1118,7 +1118,7 @@ msgid "TX Power (1~30 dBm)"
 msgstr "发射功率 (1~30 dBm)"
 
 msgid "Beacon Interval (40~1000 ms)"
-msgstr "Beacon 间隔 (40~1000 ms)"
+msgstr "Beacon 间隔 (40~1000 ms) / Beacon Interval (40~1000 ms)"
 
 msgid "Failed to save node settings"
 msgstr "保存节点配置失败"
@@ -1634,28 +1634,28 @@ msgid "Configure 802.11k/v/r roaming, backhaul switching, and new device pairing
 msgstr "配置 802.11k/v/r 无线漫游、回程切换方式以及新设备配对安全限制"
 
 msgid "802.11r Fast Transition (FT)"
-msgstr "802.11r 快速漫游 (FT)"
+msgstr "802.11r 快速漫游 (FT) / 802.11r Fast Transition (FT)"
 
 msgid "Mobility Domain"
 msgstr "移动域 (Mobility Domain)"
 
 msgid "802.11r Transition Mode"
-msgstr "802.11r 切换模式"
+msgstr "802.11r 切换模式 / 802.11r Transition Mode"
 
 msgid "802.11k Neighbor Reports"
-msgstr "802.11k 邻居报告"
+msgstr "802.11k 邻居报告 / 802.11k Neighbor Reports"
 
 msgid "802.11v Weak-Signal Steering"
-msgstr "802.11v 弱信号引导"
+msgstr "802.11v 弱信号引导 / 802.11v Weak-Signal Steering"
 
 msgid "5G Band Steering"
-msgstr "5G 频段优先 (Band Steering)"
+msgstr "5 GHz 频段优先 / 5G Band Steering"
 
 msgid "2.4G Roaming Threshold (dBm)"
-msgstr "2.4G 漫游阈值 (dBm)"
+msgstr "2.4G 漫游阈值 (dBm) / 2.4G Roaming Threshold (dBm)"
 
 msgid "5G Roaming Threshold (dBm)"
-msgstr "5G 漫游阈值 (dBm)"
+msgstr "5G 漫游阈值 (dBm) / 5G Roaming Threshold (dBm)"
 
 msgid "Weak-Signal Force Kick"
 msgstr "弱信号强制剔除"
@@ -1664,34 +1664,34 @@ msgid "Disconnect and steer client when signal stays 8 dB below threshold and an
 msgstr "当终端信号持续低于阈值 8 dB 且存在其他在线节点时，触发断开重连以辅助漫游"
 
 msgid "Backhaul Link Policy"
-msgstr "回程链路策略"
+msgstr "回程链路策略 / Backhaul Link Policy"
 
 msgid "Wireless Backhaul Channel"
-msgstr "无线回程信道"
+msgstr "无线回程信道 / Wireless Backhaul Channel"
 
 msgid "802.11s Backhaul Mesh ID"
-msgstr "802.11s 回程 Mesh ID"
+msgstr "802.11s 回程 Mesh ID / 802.11s Backhaul Mesh ID"
 
 msgid "802.11s Backhaul Key"
-msgstr "802.11s 回程密钥"
+msgstr "802.11s 回程密钥 / 802.11s Backhaul Key"
 
 msgid "802.11s Min Join RSSI"
-msgstr "802.11s 接入最低 RSSI"
+msgstr "802.11s 接入最低 RSSI / 802.11s Min Join RSSI"
 
 msgid "WOE Wireless Offload"
 msgstr "无线硬件转发 (WOE)"
 
 msgid "New Device Pairing Window Gate"
-msgstr "新设备配对窗口门控"
+msgstr "新设备配对窗口门控 / New Device Pairing Window Gate"
 
 msgid "Only issue wireless credentials to new devices while the pairing window is open; paired agents auto-sync updates (recommended)"
 msgstr "仅在开启配对窗口期间向新设备下发无线凭据；已配对子节点可自动同步配置变更（建议开启）"
 
 msgid "ZTE MarketSign"
-msgstr "中兴市场码 (MarketSign)"
+msgstr "中兴市场码 (MarketSign) / ZTE MarketSign"
 
 msgid "Strict MarketSign Verification"
-msgstr "严格市场码校验"
+msgstr "严格市场码校验 / Strict MarketSign Verification"
 
 msgid "Disabled by default for compatibility with both retail and carrier ZTE devices"
 msgstr "默认关闭，以兼容零售版及运营商版中兴设备"
@@ -1709,13 +1709,13 @@ msgid "Configure whitelist/blacklist and sync across all Mesh nodes to prevent r
 msgstr "配置黑白名单并同步至各 Mesh 节点，避免被限制终端在节点间漫游绕过"
 
 msgid "Control Mode"
-msgstr "控制模式"
+msgstr "控制模式 / Control Mode"
 
 msgid "Select Online Client"
-msgstr "从在线终端选择"
+msgstr "从在线终端选择 / Select Online Client"
 
 msgid "Add MAC Manually"
-msgstr "手动添加 MAC"
+msgstr "手动添加 MAC / Add MAC Manually"
 
 msgid "Add"
 msgstr "添加"
@@ -1912,9 +1912,6 @@ msgstr "源 BSSID"
 msgid "Target BSSID"
 msgstr "目标 BSSID"
 
-msgid "Signal"
-msgstr "信号"
-
 msgid "No recent roaming or BTM steering events recorded yet."
 msgstr "暂无近期漫游迁移或 802.11v 引导记录。"
 
@@ -1967,13 +1964,394 @@ msgid "Runtime 802.11r: Active"
 msgstr "实时 802.11r：同构极速已生效"
 
 msgid "Runtime 802.11r: 11k/v Safe Mode"
-msgstr "实时 802.11r：11k/v 安全避让态"
+msgstr "802.11r 未启用 · 11k/v 模式"
 
 msgid "Active BTM Roam Arbitrator"
-msgstr "主动 802.11v 漫游引导"
+msgstr "主动 802.11v 漫游引导 / Active BTM Roam Arbitrator"
 
 msgid "Enable proactive Soft/Hard BTM steering (disabling keeps L0 <1ms flush and L1 802.11k neighbor reports active)"
 msgstr "启用多因子温和/保底 BTM 主动引导（关闭后仍完整保留 L0 <1ms 硬件刷表与 L1 802.11k 邻居通告）"
 
 msgid "Anti-Ping-Pong Hysteresis (dB)"
 msgstr "防乒乓迟滞裕量 (dB)"
+
+msgid "Both SSIDs verified"
+msgstr "双频 SSID 已核对"
+
+msgid "Dual-band SSIDs unverified"
+msgstr "双频 SSID 未核实"
+
+msgid "Power not reported"
+msgstr "功率未上报"
+
+msgid "Association changes / bridge port moves"
+msgstr "无线关联变化 / 桥端口迁移"
+
+msgid "Sync failed"
+msgstr "同步失败"
+
+msgid "Update started. Check each node on the Wireless & Mesh page."
+msgstr "下发已启动，请在无线配置页查看各节点结果"
+
+msgid "Leave blank to keep the current password"
+msgstr "留空保留现有密码"
+
+msgid "Network name"
+msgstr "无线名称"
+
+msgid "New password"
+msgstr "新密码"
+
+msgid "Not sent"
+msgstr "未下发"
+
+msgid "2.4 GHz only"
+msgstr "仅 2.4 GHz"
+
+msgid "5 GHz only"
+msgstr "仅 5 GHz"
+
+msgid "M2 sent on both bands"
+msgstr "双频 M2 已发"
+
+msgid "Pending"
+msgstr "待下发"
+
+msgid "Both SSIDs match"
+msgstr "双频名称一致"
+
+msgid "Checking SSIDs"
+msgstr "等待名称核对"
+
+msgid "Controller not ready"
+msgstr "控制器未就绪"
+
+msgid "Could not read status. Refresh the page."
+msgstr "读取状态失败，请刷新页面。"
+
+msgid "Update failed"
+msgstr "下发失败"
+
+msgid "Request submitted. Reconnect a client to verify the password."
+msgstr "请求已提交。请用终端重连确认密码生效。"
+
+msgid "Wired controller · Dual-band settings"
+msgstr "有线主控 · 双频配置"
+
+msgid "Dual-band agent settings"
+msgstr "双频副路由配置"
+
+msgid "Nodes update in the order shown. After changing passwords, reconnect on each band to verify them."
+msgstr "按下列顺序更新副路由。改密后请在两个频段分别重连，确认新密码生效。"
+
+msgid "Save and update in order"
+msgstr "保存并依次下发"
+
+msgid "Resend current revision"
+msgstr "重新下发当前版本"
+
+msgid "Restore and send previous revision"
+msgstr "恢复并下发上一版"
+
+msgid "After a roam, pause automatic steering for this client. Clients can still roam on their own. The margin compares scores, not measured signal levels."
+msgstr "切换后暂停对该终端的自动引导，终端仍可自主漫游。迟滞值比较的是综合评分，不是实测信号差。"
+
+msgid "Allow a disassociation warning after at least 6 s of critical signal (−84 dBm or worse) with a higher-scoring candidate. The target signal may be estimated. Reconnection is not guaranteed."
+msgstr "信号极弱（−84 dBm 或更低）持续至少 6 秒且存在评分更高的候选时，允许发送带断开预告的引导。目标信号可能是估算值，终端不一定能重连。"
+
+msgid "Associations"
+msgstr "无线关联"
+
+msgid "Critical Signal: Hard BTM"
+msgstr "弱信号强制引导 / Critical Signal: Hard BTM"
+
+msgid "Port changes"
+msgstr "端口迁移"
+
+msgid "Steering Cooldown (s)"
+msgstr "漫游冷却时间（秒） / Steering Cooldown (s)"
+
+msgid "Steering Score Margin"
+msgstr "防乒乓评分差 / Steering Score Margin"
+
+msgid "Suggest a different access point when the current signal stays weak."
+msgstr "当前信号持续较弱时，建议终端切换至其他接入点。"
+
+msgid "Cannot reach node /ubus (HTTP 80): plug uplink into sub-router LAN port or allow HTTP/ubus on WAN"
+msgstr "无法通过 HTTP 80 访问节点 /ubus。请将上行线接入副路由 LAN 口，或允许从 WAN 口访问 HTTP/ubus。"
+
+msgid "Firmware version not reported"
+msgstr "固件版本：未上报"
+
+msgid "ubus Unreachable"
+msgstr "无法连接 ubus"
+
+msgid "Ignored conflicts"
+msgstr "忽略冲突"
+
+msgid "Configuration revision %d"
+msgstr "配置版本 %d"
+
+msgid "Last WSC: %ds ago"
+msgstr "上次 WSC：%d 秒前"
+
+msgid "No WSC this session"
+msgstr "本次运行暂无 WSC 记录"
+
+msgid "Nodes will update in order. Wireless clients may disconnect briefly."
+msgstr "副路由会依次更新，无线终端可能短暂掉线。"
+
+msgid "Update interrupted. Check the nodes, then retry or roll back."
+msgstr "下发中断，请检查节点后重试或回退。"
+
+msgid "Updating node %d"
+msgstr "正在更新第 %d 台"
+
+msgid "Waiting for topology"
+msgstr "等待拓扑回报"
+
+msgid "zmeshd is not ready"
+msgstr "zmeshd 服务未就绪"
+
+msgid "zmesh-ctl failed"
+msgstr "zmesh-ctl 执行失败"
+
+msgid "No response from zmeshd"
+msgstr "zmeshd RPC 无响应"
+
+msgid "Invalid JSON from zmeshd"
+msgstr "zmeshd 返回了无效 JSON"
+
+msgid "zmeshd RPC error"
+msgstr "zmeshd RPC 错误"
+
+msgid "Reopen dual-band settings"
+msgstr "请重新打开双频配置页"
+
+msgid "Use 1–32 bytes for the SSID and no control characters in SSIDs or passwords"
+msgstr "名称须为 1–32 字节，名称和密码不能有控制字符"
+
+msgid "Use 8–63 bytes or leave blank to keep the password"
+msgstr "密码须为 8–63 字节，留空沿用原密码"
+
+msgid "Cannot write pairing settings"
+msgstr "无法写入配网目录"
+
+msgid "Pairing or update in progress"
+msgstr "配对或下发进行中"
+
+msgid "An agent is offline. Update not started."
+msgstr "有副路由离线，未开始下发"
+
+msgid "Could not save settings or find the previous revision"
+msgstr "配置写入失败或上一版不存在"
+
+msgid "Send failed. Check the connection and retry."
+msgstr "发送失败，请检查连接后重新下发"
+
+msgid "Firmware update timed out. Check the node."
+msgstr "节点固件升级任务超时，请检查节点状态"
+
+msgid "Main SSID"
+msgstr "主 Wi-Fi 名称 (SSID)"
+
+msgid "2.4 GHz SSID"
+msgstr "2.4G Wi-Fi 名称 (SSID)"
+
+msgid "Main Wi-Fi password"
+msgstr "主 Wi-Fi 密码"
+
+msgid "2.4 GHz password"
+msgstr "2.4G Wi-Fi 密码"
+
+msgid "5 GHz SSID"
+msgstr "5G Wi-Fi 名称 (SSID)"
+
+msgid "The 5 GHz password must contain 8–63 characters"
+msgstr "5G Wi-Fi 密码长度需为 8..63 个字符"
+
+msgid "5 GHz high-band SSID"
+msgstr "5G-High 高频段 Wi-Fi 名称 (SSID)"
+
+msgid "The high-band password must contain 8–63 characters"
+msgstr "5G-High 高频段 Wi-Fi 密码长度需为 8..63 个字符"
+
+msgid "Set guest access to 0–168 hours (0 means always on)"
+msgstr "访客网络限时需在 0..168 小时之间（0 表示长期开启）"
+
+msgid "Guest SSID"
+msgstr "访客 Wi-Fi 名称"
+
+msgid "Use 8–63 characters for the guest password or leave blank for an open network"
+msgstr "访客 Wi-Fi 密码需留空（开放网络）或填写 8..63 个字符"
+
+msgid "2.4 GHz IoT SSID"
+msgstr "2.4G IoT 专网名称"
+
+msgid "Use 8–63 characters for the IoT password or leave blank for an open network"
+msgstr "2.4G IoT 专网密码需留空（开放网络）或填写 8..63 个字符"
+
+msgid "You can add up to four extra SSIDs"
+msgstr "扩展多 SSID 槽位最多支持 4 个"
+
+msgid "Invalid node ID"
+msgstr "节点 ID 无效"
+
+msgid "Node SSID must not exceed 32 UTF-8 bytes"
+msgstr "单节点专属 SSID UTF-8 长度不能超过 32 字节"
+
+msgid "Use four hexadecimal digits for the mobility domain (e.g. 5a4d)"
+msgstr "Mobility Domain 必须为 4 位十六进制字符（例如 5a4d）"
+
+msgid "Roaming thresholds must be between −95 and −40 dBm"
+msgstr "2.4G / 5G 漫游引导阈值必须在 -95..-40 dBm 负数区间内"
+
+msgid "Enter a whole number of seconds from 5 to 3600"
+msgstr "漫游冷却时间必须是 5 至 3600 秒的整数"
+
+msgid "Steering score margin must be between 2 and 25"
+msgstr "防乒乓评分差必须在 2 至 25 之间"
+
+msgid "Beacon interval must be 40–1000 ms"
+msgstr "全局 Beacon 周期需在 40..1000 ms 之间（默认 100 ms）"
+
+msgid "Minimum 802.11s join RSSI must be between −95 and −40 dBm"
+msgstr "802.11s 节点接入最低 RSSI 必须在 -95..-40 dBm 负数区间内"
+
+msgid "Choose a valid 5 GHz backhaul channel (36–64, 100–144 or 149–165)"
+msgstr "无线回程信道需选择合法的 5G 信道 (36..64 / 100..144 / 149..165)"
+
+msgid "Use 8–63 characters for the SAE key or leave blank to keep it"
+msgstr "802.11s 回程 SAE 密钥长度需为 8..63 个字符（留空则保持原密钥）"
+
+msgid "Enter an 802.11s Mesh ID"
+msgstr "802.11s Mesh ID 不能为空"
+
+msgid "Use 1–16 letters or digits for ZTE MarketSign (default 8000)"
+msgstr "中兴原厂 MarketSign 市场码需为 1..16 位字母或数字（默认 8000）"
+
+msgid "The access list supports up to 32 MAC addresses"
+msgstr "MAC 访问控制列表最多支持 32 个终端地址"
+
+msgid "Add at least one allowed client before enabling the allowlist"
+msgstr "开启 MAC 白名单模式时，至少需添加 1 个允许接入的终端 MAC 地址（防止管理员无线自锁）"
+
+msgid "You can add up to eight schedule rules"
+msgstr "定时关闭规则最多支持 8 条"
+
+msgid "Enable Mesh first"
+msgstr "Mesh 总开关未启用，请先在「快速设置」勾选“启用 Mesh”"
+
+msgid "zmeshd sync failed"
+msgstr "zmeshd 同步失败"
+
+msgid "Invalid node MAC address"
+msgstr "目标节点 MAC 无效"
+
+msgid "Could not unbind the remote node"
+msgstr "远端节点解绑失败"
+
+msgid "Invalid node address or profile"
+msgstr "无效的节点地址或 Profile 名称"
+
+msgid "Unsupported adoption protocol"
+msgstr "不支持的零注入接入协议类型"
+
+msgid "Invalid administrator username"
+msgstr "无效的管理用户名"
+
+msgid "Administrator password cannot exceed 127 characters"
+msgstr "管理密码长度不能超过 127 个字符"
+
+msgid "Port must be between 1 and 65535"
+msgstr "端口号需在 1..65535 之间"
+
+msgid "Node adoption failed"
+msgstr "纳入零注入节点失败"
+
+msgid "Enter a node MAC or host address"
+msgstr "缺少目标节点 MAC 或主机地址"
+
+msgid "Remote LED control failed"
+msgstr "远端节点指示灯控制失败"
+
+msgid "No local status LED available"
+msgstr "本机无可用面板状态指示灯"
+
+msgid "Local LED flashing for about 8 seconds"
+msgstr "本机面板指示灯已开始闪烁定位（约 8 秒后恢复）"
+
+msgid "Remote locate request failed"
+msgstr "远端节点定位闪灯指令执行失败"
+
+msgid "Locate request sent"
+msgstr "已向远端节点下发定位闪灯指令"
+
+msgid "This device will restart in one second"
+msgstr "本机将在 1 秒后重启"
+
+msgid "Remote restart request failed"
+msgstr "远端节点重启指令下发失败"
+
+msgid "Restart request sent"
+msgstr "已向远端节点下发重启指令"
+
+msgid "Invalid target node ID"
+msgstr "目标节点 ID 无效"
+
+msgid "Cannot remove the local controller"
+msgstr "不能移除本地控制器节点"
+
+msgid "Unknown action"
+msgstr "未知操作"
+
+msgid "Invalid client MAC address"
+msgstr "终端 MAC 地址无效"
+
+msgid "Unsupported client action"
+msgstr "不支持的终端操作"
+
+msgid "Could not disconnect the remote client"
+msgstr "远端节点踢出终端失败"
+
+msgid "802.11v steering request failed"
+msgstr "发送 802.11v 漫游引导失败"
+
+msgid "Invalid binding target"
+msgstr "目标绑定节点 ID 无效"
+
+msgid "Choose 2g or 5g"
+msgstr "绑定频段仅支持 2g 或 5g"
+
+msgid "A firmware update is already running"
+msgstr "已有节点固件升级正在进行中，请等待完成"
+
+msgid "Firmware size must be between 64 KB and 96 MB"
+msgstr "固件文件大小异常（需在 64 KB ~ 96 MB 之间）"
+
+msgid "Local sysupgrade ready. No changes written."
+msgstr "本机 sysupgrade 升级接口就绪（未刷写）"
+
+msgid "Invalid OpenWrt/ZWRT firmware"
+msgstr "非法的 OpenWrt/ZWRT 升级包"
+
+msgid "Firmware verified. The router will flash and restart in about 120 seconds. Keep power connected."
+msgstr "主路由固件校验通过，即将开始写入并重启（约 120 秒），请勿断电"
+
+msgid "Node not found"
+msgstr "未找到目标节点"
+
+msgid "This protocol does not support centralized firmware updates"
+msgstr "该节点协议暂不支持统一固件升级"
+
+msgid "Cannot resolve the TP-Link LAN address. Check that the node is online."
+msgstr "未解析到 TP-Link 节点的局域网 IP 地址，请确认节点在线"
+
+msgid "TP-Link upgrade probe failed"
+msgstr "TP-Link 节点升级通道探针失败"
+
+msgid "Starting TP-Link firmware transfer…"
+msgstr "正在启动 TP-Link 节点固件推送任务..."
+
+msgid "TP-Link firmware transfer started"
+msgstr "已开始向 TP-Link 节点推送固件"

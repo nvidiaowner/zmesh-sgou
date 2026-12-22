@@ -191,7 +191,7 @@ function safe_client_sec(mac) {
 function validate_ssid_bytes(ssid, max_b, label) {
 	const s = clean_text(ssid, 0);
 	if (length(s) < 1 || length(s) > max_b)
-		return `${label} UTF-8 字节长度需在 1..${max_b} 字节之间（当前 ${length(s)} 字节）`;
+		return `SSID length must be 1–${max_b} UTF-8 bytes: ${label} (${length(s)})`;
 	return null;
 }
 
@@ -257,7 +257,7 @@ function mesh_cfg_enabled() {
 
 function call_ctl(args) {
 	if (!access(CTL_BIN) || !access(SOCK_PATH))
-		return { ok: false, daemon_online: false, error: 'zmeshd 服务未就绪' };
+		return { ok: false, daemon_online: false, error: 'zmeshd is not ready' };
 
 	let cmd = `${CTL_BIN} --sock ${shell_quote(SOCK_PATH)}`;
 	for (let a in args)
@@ -265,22 +265,22 @@ function call_ctl(args) {
 
 	const p = popen(cmd + ' 2>/dev/null', 'r');
 	if (!p)
-		return { ok: false, daemon_online: false, error: 'zmesh-ctl 执行失败' };
+		return { ok: false, daemon_online: false, error: 'zmesh-ctl failed' };
 
 	const raw = p.read('all') || '';
 	const rc = p.close();
 	if (rc != 0 || !length(trim(raw)))
-		return { ok: false, daemon_online: false, error: 'zmeshd RPC 无响应' };
+		return { ok: false, daemon_online: false, error: 'No response from zmeshd' };
 
 	let parsed = null;
 	try {
 		parsed = json(raw);
 	} catch (e) {
-		return { ok: false, daemon_online: true, error: 'zmeshd 返回了无效 JSON' };
+		return { ok: false, daemon_online: true, error: 'Invalid JSON from zmeshd' };
 	}
 
 	if (parsed && parsed.error)
-		return { ok: false, daemon_online: true, error: parsed.error.message || 'zmeshd RPC 错误' };
+		return { ok: false, daemon_online: true, error: parsed.error.message || 'zmeshd RPC error' };
 
 	return { ok: true, daemon_online: true, result: parsed ? parsed.result : {} };
 }
@@ -288,7 +288,7 @@ function call_ctl(args) {
 function renew_network(p) {
 	const action = p.renew_action;
 	if (!(action in [ 'apply', 'retry', 'rollback' ]))
-		return { ok: false, error: '请重新打开双频配置页' };
+		return { ok: false, error: 'Reopen dual-band settings' };
 	const path = '/etc/zmesh/pairing/candidate';
 	if (action == 'apply') {
 		let data = '';
@@ -296,22 +296,22 @@ function renew_network(p) {
 			const name = trim('' + (p['ssid' + suffix] ?? ''));
 			const pass = '' + (p['key' + suffix] ?? '');
 			if (!length(name) || length(name) > 32 || match(name + pass, /[[:cntrl:]]/))
-				return { ok: false, error: '名称须为 1–32 字节，名称和密码不能有控制字符' };
+				return { ok: false, error: 'Use 1–32 bytes for the SSID and no control characters in SSIDs or passwords' };
 			if (length(pass) && (length(pass) < 8 || length(pass) > 63))
-				return { ok: false, error: '密码须为 8–63 字节，留空沿用原密码' };
+				return { ok: false, error: 'Use 8–63 bytes or leave blank to keep the password' };
 			data += name + '\n' + pass + '\n';
 		}
 		if (writefile(path, data) != length(data) || !chmod(path, 0600)) {
 			unlink(path);
-			return { ok: false, error: '无法写入配网目录' };
+			return { ok: false, error: 'Cannot write pairing settings' };
 		}
 	}
 	const r = call_ctl([ 'renew', action ]);
 	if (action == 'apply')
 		unlink(path);
 	if (!r.ok) {
-		const errors = { busy: '配对或下发进行中', agent_offline: '有副路由离线，未开始下发',
-			profile_write_failed: '配置写入失败或上一版不存在', send_failed: '发送失败，请检查连接后重新下发' };
+		const errors = { busy: 'Pairing or update in progress', agent_offline: 'An agent is offline. Update not started.',
+			profile_write_failed: 'Could not save settings or find the previous revision', send_failed: 'Send failed. Check the connection and retry.' };
 		return { ok: false, error: errors[r.error] || r.error };
 	}
 	return r.result;
@@ -2318,6 +2318,7 @@ const methods = {
 						roam_11v: g.roam_11v != '0',
 						roam_auto_steer: g.roam_auto_steer != '0',
 						roam_hysteresis: +(g.roam_hysteresis || 8),
+						roam_cooldown: +(g.roam_cooldown || 45),
 						nr_candidates: [],
 						datapath: {},
 						steering: {},
@@ -2336,7 +2337,7 @@ const methods = {
 					total: rs_ev,
 					hooks_executed: rs_hooks,
 					last_mac: raw_rs.last_mac || '',
-					last_ts_ms: +(raw_rs.last_ts_ms || 0)
+					last_mono_ms: +(raw_rs.last_mono_ms || 0)
 				},
 				wpad_caps: probe_wpad_caps(),
 				nodes: cfg_en ? nodes : []
@@ -2370,6 +2371,7 @@ const methods = {
 				roam_11v: g.roam_11v != '0',
 				roam_auto_steer: g.roam_auto_steer != '0',
 				roam_hysteresis: +(g.roam_hysteresis || 8),
+				roam_cooldown: +(g.roam_cooldown || 45),
 				local_radios: [],
 				nr_candidates: [],
 				datapath: {},
@@ -2498,6 +2500,7 @@ const methods = {
 				roam_rssi_5g: +(g.roam_rssi_5g || legacy_steer),
 				rssi_steer_threshold: +(g.roam_rssi_5g || legacy_steer),
 				roam_hysteresis: +(g.roam_hysteresis || 8),
+				roam_cooldown: +(g.roam_cooldown || 45),
 				roam_auto_steer: (g.roam_auto_steer != '0'),
 				roam_force: g.roam_force == '1',
 				backhaul_mode: g.backhaul_mode || 'auto',
@@ -2637,7 +2640,7 @@ const methods = {
 					active = false;
 					ok_v = false;
 					if (!length(err_v))
-						err_v = '节点固件升级任务超时，请检查节点状态';
+						err_v = 'Firmware update timed out. Check the node.';
 				}
 				return {
 					ok: ok_v,
@@ -2687,14 +2690,14 @@ const methods = {
 				? trim('' + p.essid_suffix) : '-5G';
 
 			const ssid = clean_text(p.ssid, 0);
-			const err = validate_ssid_bytes(ssid, 32, sc ? '主 Wi-Fi 名称 (SSID)' : '2.4G Wi-Fi 名称 (SSID)');
+			const err = validate_ssid_bytes(ssid, 32, sc ? 'Main SSID' : '2.4 GHz SSID');
 			if (err)
 				return { ok: false, error: err };
 
 			const enc = (p.encryption in [ 'sae-mixed', 'sae', 'psk2', 'none' ]) ? p.encryption : 'sae-mixed';
 			const key = '' + (p.key ?? p.passphrase ?? '');
 			if (enc != 'none' && (want_en || length(key) > 0) && (length(key) < 8 || length(key) > 63))
-				return { ok: false, error: (sc ? '主 Wi-Fi 密码' : '2.4G Wi-Fi 密码') + '长度需为 8..63 个字符' };
+				return { ok: false, error: (sc ? 'Main Wi-Fi password' : '2.4 GHz password') + ' must contain 8–63 characters' };
 
 			let ssid_5g = clean_text(p.ssid_5g, 0);
 			if (!length(ssid_5g))
@@ -2707,17 +2710,17 @@ const methods = {
 			const key_5gh = (p.key_5gh != null) ? ('' + p.key_5gh) : key_5g;
 
 			if (!sc) {
-				const err5 = validate_ssid_bytes(ssid_5g, 32, '5G Wi-Fi 名称 (SSID)');
+				const err5 = validate_ssid_bytes(ssid_5g, 32, '5 GHz SSID');
 				if (err5)
 					return { ok: false, error: err5 };
 				if (enc_5g != 'none' && (want_en || length(key_5g) > 0) && (length(key_5g) < 8 || length(key_5g) > 63))
-					return { ok: false, error: '5G Wi-Fi 密码长度需为 8..63 个字符' };
+					return { ok: false, error: 'The 5 GHz password must contain 8–63 characters' };
 				if (length(ssid_5gh) > 0) {
-					const err5h = validate_ssid_bytes(ssid_5gh, 32, '5G-High 高频段 Wi-Fi 名称 (SSID)');
+					const err5h = validate_ssid_bytes(ssid_5gh, 32, '5 GHz high-band SSID');
 					if (err5h)
 						return { ok: false, error: err5h };
 					if (enc_5gh != 'none' && (want_en || length(key_5gh) > 0) && (length(key_5gh) < 8 || length(key_5gh) > 63))
-						return { ok: false, error: '5G-High 高频段 Wi-Fi 密码长度需为 8..63 个字符' };
+						return { ok: false, error: 'The high-band password must contain 8–63 characters' };
 				}
 			}
 
@@ -2726,43 +2729,43 @@ const methods = {
 			const g_key = '' + (p.guest_key ?? '');
 			const g_dur = +(p.guest_duration_hours ?? 0);
 			if (g_dur < 0 || g_dur > 168)
-				return { ok: false, error: '访客网络限时需在 0..168 小时之间（0 表示长期开启）' };
+				return { ok: false, error: 'Set guest access to 0–168 hours (0 means always on)' };
 			if (guest_en) {
-				const g_err = validate_ssid_bytes(g_ssid, 32, '访客 Wi-Fi 名称');
+				const g_err = validate_ssid_bytes(g_ssid, 32, 'Guest SSID');
 				if (g_err)
 					return { ok: false, error: g_err };
 				if (length(g_key) > 0 && (length(g_key) < 8 || length(g_key) > 63))
-					return { ok: false, error: '访客 Wi-Fi 密码需留空（开放网络）或填写 8..63 个字符' };
+					return { ok: false, error: 'Use 8–63 characters for the guest password or leave blank for an open network' };
 			}
 
 			const iot_en = !!p.iot_enabled;
 			const iot_ssid = clean_text(p.iot_ssid || (substr(ssid, 0, 28) + '-IoT'), 0);
 			const iot_key = '' + (p.iot_key ?? '');
 			if (iot_en) {
-				const i_err = validate_ssid_bytes(iot_ssid, 32, '2.4G IoT 专网名称');
+				const i_err = validate_ssid_bytes(iot_ssid, 32, '2.4 GHz IoT SSID');
 				if (i_err)
 					return { ok: false, error: i_err };
 				if (length(iot_key) > 0 && (length(iot_key) < 8 || length(iot_key) > 63))
-					return { ok: false, error: '2.4G IoT 专网密码需留空（开放网络）或填写 8..63 个字符' };
+					return { ok: false, error: 'Use 8–63 characters for the IoT password or leave blank for an open network' };
 			}
 
 			const valid_bss = [];
 			if (type(p.extra_bss) == 'array') {
 				if (length(p.extra_bss) > 4)
-					return { ok: false, error: '扩展多 SSID 槽位最多支持 4 个' };
+					return { ok: false, error: 'You can add up to four extra SSIDs' };
 				let idx = 0;
 				for (let eb in p.extra_bss) {
 					idx++;
 					if (type(eb) != 'object')
 						continue;
 					const eb_ssid = clean_text(eb.ssid, 0);
-					const eb_err = validate_ssid_bytes(eb_ssid, 32, `扩展槽位 #${idx} SSID`);
+					const eb_err = validate_ssid_bytes(eb_ssid, 32, `Extra SSID #${idx}`);
 					if (eb_err)
 						return { ok: false, error: eb_err };
 					const eb_enc = (eb.encryption in [ 'sae-mixed', 'sae', 'psk2', 'none' ]) ? eb.encryption : 'psk2';
 					const eb_key = '' + (eb.key ?? eb.passphrase ?? '');
 					if (eb_enc != 'none' && (length(eb_key) < 8 || length(eb_key) > 63))
-						return { ok: false, error: `扩展槽位 #${idx} 密码长度需为 8..63 个字符` };
+						return { ok: false, error: `Extra SSID password must contain 8–63 characters: #${idx}` };
 					push(valid_bss, {
 						enabled: eb.enabled !== false,
 						band: (eb.band in [ '2g', '5g', 'both' ]) ? eb.band : 'both',
@@ -2877,7 +2880,7 @@ const methods = {
 			const p = (type(req.args?.payload) == 'object') ? req.args.payload : {};
 			const nid = normalize_node_id(p.node_id || p.al_mac);
 			if (!nid)
-				return { ok: false, error: '节点 ID 无效' };
+				return { ok: false, error: 'Invalid node ID' };
 
 			const alias = clean_text(p.alias, 32);
 			const alias_only = !!p.alias_only;
@@ -2906,7 +2909,7 @@ const methods = {
 					if (p[`${k}_power_level`] != null) {
 						const pl = lc(trim('' + p[`${k}_power_level`]));
 						if (length(pl) > 0 && !(pl in [ 'high', 'middle', 'low' ]))
-							return { ok: false, error: `${b_label} 信号强度档位无效` };
+							return { ok: false, error: `Invalid power level: ${b_label}` };
 						if (length(pl) > 0)
 							uci.set('zmesh', sec, `${k}_power_level`, pl);
 						else
@@ -2917,7 +2920,7 @@ const methods = {
 						if (length(pwr_raw) > 0 && pwr_raw != '0') {
 							const pwr = +pwr_raw;
 							if (pwr < 1 || pwr > 30)
-								return { ok: false, error: `${b_label} 发射功率需在 1..30 dBm 之间` };
+								return { ok: false, error: `Transmit power must be 1–30 dBm: ${b_label}` };
 							uci.set('zmesh', sec, `${k}_txpower`, '' + pwr);
 						} else {
 							uci.delete('zmesh', sec, `${k}_txpower`);
@@ -2927,7 +2930,7 @@ const methods = {
 			} else if (!alias_only) {
 				const ssid_ov = clean_text(p.ssid_override, 0);
 				if (length(ssid_ov) > 32)
-					return { ok: false, error: '单节点专属 SSID UTF-8 长度不能超过 32 字节' };
+					return { ok: false, error: 'Node SSID must not exceed 32 UTF-8 bytes' };
 				if (length(ssid_ov) > 0)
 					uci.set('zmesh', sec, 'ssid_override', ssid_ov);
 				else
@@ -2954,7 +2957,7 @@ const methods = {
 					if (p[`${k}_power_level`] != null) {
 						const pl = lc(trim('' + p[`${k}_power_level`]));
 						if (length(pl) > 0 && !(pl in [ 'high', 'middle', 'low' ]))
-							return { ok: false, error: `${b_label} 信号强度档位无效` };
+							return { ok: false, error: `Invalid power level: ${b_label}` };
 						if (length(pl) > 0)
 							uci.set('zmesh', sec, `${k}_power_level`, pl);
 						else
@@ -2965,7 +2968,7 @@ const methods = {
 					if (length(pwr_raw) > 0 && pwr_raw != '0') {
 						const pwr = +pwr_raw;
 						if (pwr < 1 || pwr > 30)
-							return { ok: false, error: `${b_label} 发射功率需在 1..30 dBm 之间` };
+							return { ok: false, error: `Transmit power must be 1–30 dBm: ${b_label}` };
 						uci.set('zmesh', sec, `${k}_txpower`, '' + pwr);
 					} else {
 						uci.delete('zmesh', sec, `${k}_txpower`);
@@ -2975,7 +2978,7 @@ const methods = {
 					if (length(bi_raw) > 0 && bi_raw != '0') {
 						const bi = +bi_raw;
 						if (bi < 40 || bi > 1000)
-							return { ok: false, error: `${b_label} Beacon 周期需在 40..1000 ms 之间` };
+							return { ok: false, error: `Beacon interval must be 40–1000 ms: ${b_label}` };
 						uci.set('zmesh', sec, `${k}_beacon_int`, '' + int(bi));
 					} else {
 						uci.delete('zmesh', sec, `${k}_beacon_int`);
@@ -3003,19 +3006,19 @@ const methods = {
 							if (r_tx.ok)
 								remote_dispatched++;
 							else
-								push(dispatch_errs, r_tx.error || `${uc(b)} 发射功率下发失败`);
+								push(dispatch_errs, r_tx.error || `Failed to set transmit power: ${uc(b)}`);
 						} else if (pwr_raw != null && length(pwr_raw) > 0 && pwr_raw != '0' && (power_only || pwr_raw != (prev_ov[`${k}_txpower`] || ''))) {
 							const r_tx = zmesh_call_ready([ 'node-action', nid, 'txpower', sprintf('%J', { band: rpc_band, txpower: +pwr_raw }) ]);
 							if (r_tx.ok)
 								remote_dispatched++;
 							else
-								push(dispatch_errs, r_tx.error || `${uc(b)} 发射功率下发失败`);
+								push(dispatch_errs, r_tx.error || `Failed to set transmit power: ${uc(b)}`);
 						} else if (pl != null && length(pl) == 0 && length(prev_ov[`${k}_power_level`] || '') > 0) {
 							const r_tx = zmesh_call_ready([ 'node-action', nid, 'txpower', sprintf('%J', { band: rpc_band, power_level: 'high' }) ]);
 							if (r_tx.ok)
 								remote_dispatched++;
 							else
-								push(dispatch_errs, r_tx.error || `${uc(b)} 恢复默认功率失败`);
+								push(dispatch_errs, r_tx.error || `Failed to reset transmit power: ${uc(b)}`);
 						}
 
 						if (!power_only) {
@@ -3041,7 +3044,7 @@ const methods = {
 								if (r_rc.ok)
 									remote_dispatched++;
 								else
-									push(dispatch_errs, r_rc.error || `${uc(b)} 射频配置下发失败`);
+									push(dispatch_errs, r_rc.error || `Failed to apply radio settings: ${uc(b)}`);
 							}
 						}
 					}
@@ -3069,53 +3072,56 @@ const methods = {
 			const p = (type(req.args?.payload) == 'object') ? req.args.payload : {};
 			const md = lc('' + (p.mobility_domain ?? '5a4d'));
 			if (!match(md, /^[0-9a-f]{4}$/))
-				return { ok: false, error: 'Mobility Domain 必须为 4 位十六进制字符（例如 5a4d）' };
+				return { ok: false, error: 'Use four hexadecimal digits for the mobility domain (e.g. 5a4d)' };
 
 			const r2g = +(p.roam_rssi_2g ?? -78);
 			const r5g = +(p.roam_rssi_5g ?? p.roam_rssi_threshold ?? p.rssi_steer_threshold ?? -74);
 			if (r2g < -95 || r2g > -40 || r5g < -95 || r5g > -40)
-				return { ok: false, error: '2.4G / 5G 漫游引导阈值必须在 -95..-40 dBm 负数区间内' };
+				return { ok: false, error: 'Roaming thresholds must be between −95 and −40 dBm' };
+			const cooldown = +p.roam_cooldown;
+			if (p.roam_cooldown != null && !(cooldown >= 5 && cooldown <= 3600 && int(cooldown) == cooldown))
+				return { ok: false, error: 'Enter a whole number of seconds from 5 to 3600' };
 			const rhyst = +(p.roam_hysteresis ?? 8);
 			if (rhyst < 2 || rhyst > 25)
-				return { ok: false, error: '漫游防乒乓迟滞裕量需在 2..25 dB 之间（默认 8 dB）' };
+				return { ok: false, error: 'Steering score margin must be between 2 and 25' };
 
 			const bint = +(p.beacon_interval ?? 100);
 			if (bint < 40 || bint > 1000)
-				return { ok: false, error: '全局 Beacon 周期需在 40..1000 ms 之间（默认 100 ms）' };
+				return { ok: false, error: 'Beacon interval must be 40–1000 ms' };
 
 			const mrssi = +(p.mesh_rssi_threshold ?? -78);
 			if (mrssi < -95 || mrssi > -40)
-				return { ok: false, error: '802.11s 节点接入最低 RSSI 必须在 -95..-40 dBm 负数区间内' };
+				return { ok: false, error: 'Minimum 802.11s join RSSI must be between −95 and −40 dBm' };
 
 			const bh_ch = '' + (p.backhaul_channel || '36');
 			if (!(bh_ch in VALID_5G_CHANNELS))
-				return { ok: false, error: '无线回程信道需选择合法的 5G 信道 (36..64 / 100..144 / 149..165)' };
+				return { ok: false, error: 'Choose a valid 5 GHz backhaul channel (36–64, 100–144 or 149–165)' };
 
 			const mkey = '' + (p.mesh_key ?? '');
 			if (length(mkey) > 0 && (length(mkey) < 8 || length(mkey) > 63))
-				return { ok: false, error: '802.11s 回程 SAE 密钥长度需为 8..63 个字符（留空则保持原密钥）' };
+				return { ok: false, error: 'Use 8–63 characters for the SAE key or leave blank to keep it' };
 
 			const mid = clean_text(p.mesh_id || 'ZMesh-11S-BACKHAUL', 32);
 			if (length(mid) < 1)
-				return { ok: false, error: '802.11s Mesh ID 不能为空' };
+				return { ok: false, error: 'Enter an 802.11s Mesh ID' };
 
 			const msign = trim('' + (p.market_sign ?? '8000'));
 			if (!match(msign, /^[0-9A-Za-z_-]{1,16}$/))
-				return { ok: false, error: '中兴原厂 MarketSign 市场码需为 1..16 位字母或数字（默认 8000）' };
+				return { ok: false, error: 'Use 1–16 letters or digits for ZTE MarketSign (default 8000)' };
 
 			const acl_mode = (p.acl_mode in [ 'deny', 'allow' ]) ? p.acl_mode : 'disabled';
 			const valid_macs = [];
 			const seen_macs = {};
 			if (type(p.acl_macs) == 'array') {
 				if (length(p.acl_macs) > 32)
-					return { ok: false, error: 'MAC 访问控制列表最多支持 32 个终端地址' };
+					return { ok: false, error: 'The access list supports up to 32 MAC addresses' };
 				for (let raw_m in p.acl_macs) {
 					const s = trim('' + (raw_m ?? ''));
 					if (!length(s))
 						continue;
 					const nm = normalize_unicast_mac(s);
 					if (!nm)
-						return { ok: false, error: `无效的终端单播 MAC 地址：${s}（格式如 AA:BB:CC:DD:EE:FF，不可为组播/广播地址）` };
+						return { ok: false, error: `Invalid unicast MAC address: ${s}` };
 					if (!seen_macs[nm]) {
 						seen_macs[nm] = true;
 						push(valid_macs, nm);
@@ -3123,12 +3129,12 @@ const methods = {
 				}
 			}
 			if (acl_mode == 'allow' && length(valid_macs) == 0)
-				return { ok: false, error: '开启 MAC 白名单模式时，至少需添加 1 个允许接入的终端 MAC 地址（防止管理员无线自锁）' };
+				return { ok: false, error: 'Add at least one allowed client before enabling the allowlist' };
 
 			const valid_timers = [];
 			if (type(p.timers) == 'array') {
 				if (length(p.timers) > 8)
-					return { ok: false, error: '定时关闭规则最多支持 8 条' };
+					return { ok: false, error: 'You can add up to eight schedule rules' };
 				let tidx = 0;
 				for (let tr in p.timers) {
 					tidx++;
@@ -3140,9 +3146,9 @@ const methods = {
 					const et = (sc == 'reboot') ? (trim('' + (tr.end ?? '')) || st) : trim('' + (tr.end ?? ''));
 					if (!match(st, /^([01][0-9]|2[0-3]):[0-5][0-9]$/) ||
 					    !match(et, /^([01][0-9]|2[0-3]):[0-5][0-9]$/))
-						return { ok: false, error: `定时规则 #${tidx} 时间格式需为 HH:MM（00:00 ~ 23:59）` };
+						return { ok: false, error: `Use HH:MM (00:00–23:59) for schedule rule: #${tidx}` };
 					if (sc != 'reboot' && st == et)
-						return { ok: false, error: `定时规则 #${tidx} 开始时间与结束时间不能相同` };
+						return { ok: false, error: `Start and end times must differ for schedule rule: #${tidx}` };
 					const days_raw = split('' + (tr.days ?? '0,1,2,3,4,5,6'), ',');
 					const clean_days = [];
 					const seen_d = {};
@@ -3154,7 +3160,7 @@ const methods = {
 						}
 					}
 					if (!length(clean_days))
-						return { ok: false, error: `定时规则 #${tidx} 至少需勾选 1 天生效星期` };
+						return { ok: false, error: `Select at least one day for schedule rule: #${tidx}` };
 					push(valid_timers, {
 						enabled: tr.enabled !== false,
 						scope: sc,
@@ -3216,6 +3222,8 @@ const methods = {
 			uci.set('zmesh', 'global', 'roam_rssi_2g', '' + int(r2g));
 			uci.set('zmesh', 'global', 'roam_rssi_5g', '' + int(r5g));
 			uci.set('zmesh', 'global', 'roam_rssi_threshold', '' + int(r5g));
+			if (p.roam_cooldown != null)
+				uci.set('zmesh', 'global', 'roam_cooldown', '' + int(cooldown));
 			uci.set('zmesh', 'global', 'roam_hysteresis', '' + int(rhyst));
 			uci.set('zmesh', 'global', 'roam_auto_steer', rauto_val ? '1' : '0');
 			uci.set('zmesh', 'global', 'roam_force', p.roam_force ? '1' : '0');
@@ -3274,7 +3282,7 @@ const methods = {
 			const p = (type(req.args?.payload) == 'object') ? req.args.payload : {};
 			const cmd = '' + (p.cmd ?? '');
 			if (!mesh_cfg_enabled())
-				return { ok: false, error: 'Mesh 总开关未启用，请先在「快速设置」勾选“启用 Mesh”' };
+				return { ok: false, error: 'Enable Mesh first' };
 
 			const uci = cursor();
 			uci.load('zmesh');
@@ -3285,7 +3293,7 @@ const methods = {
 			if (cmd == 'wps_press' || cmd == 'open_pair') {
 				const r = zmesh_call_ready([ 'pair', 'start' ]);
 				if (!r.ok)
-					return { ok: false, error: r.error || 'zmeshd 服务未就绪' };
+					return { ok: false, error: r.error || 'zmeshd is not ready' };
 				return {
 					ok: true,
 					pair_mode: r.result?.pair_mode || 'wps',
@@ -3298,7 +3306,7 @@ const methods = {
 			if (cmd == 'stop_pair') {
 				const r = zmesh_call_ready([ 'pair', 'stop' ]);
 				if (!r.ok)
-					return { ok: false, error: r.error || 'zmeshd 服务未就绪' };
+					return { ok: false, error: r.error || 'zmeshd is not ready' };
 				return { ok: true, pair_mode: 'idle', pair_active: false, pair_remain: 0, pair_remaining: 0 };
 			}
 
@@ -3310,7 +3318,7 @@ const methods = {
 					secs = 120;
 				const st_r = zmesh_call_ready([ 'dashboard' ]);
 				if (!st_r.daemon_online)
-					return { ok: false, error: 'zmeshd 服务未就绪' };
+					return { ok: false, error: 'zmeshd is not ready' };
 				const now = mono_time();
 				write_json_file(DIAG_STATE_FILE, { started_mono: now, until_mono: now + int(secs) });
 				return { ok: true, active: true, remaining_sec: int(secs) };
@@ -3323,7 +3331,7 @@ const methods = {
 				const ssid = g.ssid || '';
 				const r = zmesh_call_ready(length(ssid) > 0 ? [ 'sync', ssid ] : [ 'sync' ]);
 				if (!r.ok)
-					return { ok: false, error: r.error || 'zmeshd 同步失败' };
+					return { ok: false, error: r.error || 'zmeshd sync failed' };
 				return { ok: true, result: r.result };
 			}
 
@@ -3331,10 +3339,10 @@ const methods = {
 				const target = lc(trim('' + (p.node_id || p.target || p.al_mac || '')));
 				if (length(target) > 0 && target != local_id) {
 					if (!valid_mac(target))
-						return { ok: false, error: '目标节点 MAC 无效' };
+						return { ok: false, error: 'Invalid node MAC address' };
 					const r = zmesh_call_ready([ 'node-action', target, 'unbind' ]);
 					if (!r.ok)
-						return { ok: false, error: r.error || '远端节点解绑失败' };
+						return { ok: false, error: r.error || 'Could not unbind the remote node' };
 					return { ok: true, result: r.result };
 				}
 				if (!uci.get('zmesh', 'global'))
@@ -3358,18 +3366,18 @@ const methods = {
 					raw_proto = 'aimesh';
 				if (length(host) > 0 && raw_proto != 'ext-ap') {
 					if (!valid_token(host) || !valid_token(prof))
-						return { ok: false, error: '无效的节点地址或 Profile 名称' };
+						return { ok: false, error: 'Invalid node address or profile' };
 					if (length(raw_proto) > 0 && !(raw_proto in [ 'owrt_ubus', 'aimesh', 'zmesh_ext' ]))
-						return { ok: false, error: '不支持的零注入接入协议类型' };
+						return { ok: false, error: 'Unsupported adoption protocol' };
 					const user = trim('' + (p.username || p.user || ''));
 					const pwd = '' + (p.password ?? p.pass ?? '');
 					const port = +(p.port || 0);
 					if (length(user) > 0 && !valid_token(user))
-						return { ok: false, error: '无效的管理用户名' };
+						return { ok: false, error: 'Invalid administrator username' };
 					if (length(pwd) > 127)
-						return { ok: false, error: '管理密码长度不能超过 127 个字符' };
+						return { ok: false, error: 'Administrator password cannot exceed 127 characters' };
 					if (p.port != null && length(trim('' + p.port)) > 0 && (port < 1 || port > 65535))
-						return { ok: false, error: '端口号需在 1..65535 之间' };
+						return { ok: false, error: 'Port must be between 1 and 65535' };
 					const adopt_args = [ 'adopt', host ];
 					if (length(raw_proto) > 0) {
 						push(adopt_args, '--proto');
@@ -3394,7 +3402,7 @@ const methods = {
 					push(adopt_args, prof);
 					const r = zmesh_call_ready(adopt_args);
 					if (!r.ok)
-						return { ok: false, error: r.error || '纳入零注入节点失败' };
+						return { ok: false, error: r.error || 'Node adoption failed' };
 					if (mac) {
 						const sec = safe_node_sec(mac);
 						uci.set('zmesh', sec, 'node');
@@ -3424,7 +3432,7 @@ const methods = {
 					call_ctl([ 'sync' ]);
 					return { ok: true, node_id: mac };
 				}
-				return { ok: false, error: '缺少目标节点 MAC 或主机地址' };
+				return { ok: false, error: 'Enter a node MAC or host address' };
 			}
 
 			if (cmd == 'all_leds_on' || cmd == 'all_leds_off' || cmd == 'led_all_on' || cmd == 'led_all_off') {
@@ -3456,10 +3464,10 @@ const methods = {
 					return { ok: true, led_enabled: on, light_state: on ? 1 : 0 };
 				}
 				if (!valid_mac(target))
-					return { ok: false, error: '目标节点 MAC 无效' };
+					return { ok: false, error: 'Invalid node MAC address' };
 				const r = zmesh_call_ready([ 'node-action', target, cmd ]);
 				if (!r.ok)
-					return { ok: false, error: r.error || '远端节点指示灯控制失败' };
+					return { ok: false, error: r.error || 'Remote LED control failed' };
 				return { ok: true, led_enabled: on, light_state: on ? 1 : 0, result: r.result };
 			}
 
@@ -3467,37 +3475,37 @@ const methods = {
 				const target = lc(trim('' + (p.node_id || p.target || p.al_mac || '')));
 				if (!length(target) || target == local_id) {
 					if (!locate_local_panel_leds())
-						return { ok: false, error: '本机无可用面板状态指示灯' };
-					return { ok: true, message: '本机面板指示灯已开始闪烁定位（约 8 秒后恢复）' };
+						return { ok: false, error: 'No local status LED available' };
+					return { ok: true, message: 'Local LED flashing for about 8 seconds' };
 				}
 				if (!valid_mac(target))
-					return { ok: false, error: '目标节点 MAC 无效' };
+					return { ok: false, error: 'Invalid node MAC address' };
 				const r = zmesh_call_ready([ 'node-action', target, 'locate' ]);
 				if (!r.ok)
-					return { ok: false, error: r.error || '远端节点定位闪灯指令执行失败' };
-				return { ok: true, message: '已向远端节点下发定位闪灯指令', result: r.result };
+					return { ok: false, error: r.error || 'Remote locate request failed' };
+				return { ok: true, message: 'Locate request sent', result: r.result };
 			}
 
 			if (cmd == 'reboot') {
 				const target = lc(trim('' + (p.node_id || p.target || p.al_mac || '')));
 				if (!length(target) || target == local_id) {
 					system('(sleep 1; reboot) >/dev/null 2>&1 &');
-					return { ok: true, message: '本机将在 1 秒后重启' };
+					return { ok: true, message: 'This device will restart in one second' };
 				}
 				if (!valid_mac(target))
-					return { ok: false, error: '目标节点 MAC 无效' };
+					return { ok: false, error: 'Invalid node MAC address' };
 				const r = zmesh_call_ready([ 'node-action', target, 'reboot' ]);
 				if (!r.ok)
-					return { ok: false, error: r.error || '远端节点重启指令下发失败' };
-				return { ok: true, message: '已向远端节点下发重启指令', result: r.result };
+					return { ok: false, error: r.error || 'Remote restart request failed' };
+				return { ok: true, message: 'Restart request sent', result: r.result };
 			}
 
 			if (cmd == 'remove_node') {
 				const target = normalize_node_id(p.node_id || p.target || p.al_mac);
 				if (!target)
-					return { ok: false, error: '目标节点 ID 无效' };
+					return { ok: false, error: 'Invalid target node ID' };
 				if (target == local_id)
-					return { ok: false, error: '不能移除本地控制器节点' };
+					return { ok: false, error: 'Cannot remove the local controller' };
 				const sec = safe_node_sec(target);
 				if (uci.get('zmesh', sec)) {
 					uci.delete('zmesh', sec);
@@ -3508,7 +3516,7 @@ const methods = {
 				return { ok: true, node_id: target };
 			}
 
-			return { ok: false, error: '未知操作' };
+			return { ok: false, error: 'Unknown action' };
 		}
 	},
 
@@ -3516,12 +3524,12 @@ const methods = {
 		args: { payload: {} },
 		call: function(req) {
 			if (!mesh_cfg_enabled())
-				return { ok: false, error: 'Mesh 总开关未启用，请先在「快速设置」勾选“启用 Mesh”' };
+				return { ok: false, error: 'Enable Mesh first' };
 
 			const p = (type(req.args?.payload) == 'object') ? req.args.payload : {};
 			const mac = normalize_unicast_mac(p.mac || p.sta_mac);
 			if (!mac)
-				return { ok: false, error: '终端 MAC 地址无效' };
+				return { ok: false, error: 'Invalid client MAC address' };
 
 			const raw_act = '' + (p.action || p.cmd || '');
 			const act = (raw_act == 'roam') ? 'steer' :
@@ -3529,7 +3537,7 @@ const methods = {
 				    ((raw_act == 'acl_allow' || raw_act == 'unblock') ? 'unban' : raw_act));
 
 			if (!(act in [ 'kick', 'ban', 'unban', 'steer', 'set_alias', 'set_pin' ]))
-				return { ok: false, error: '不支持的终端操作' };
+				return { ok: false, error: 'Unsupported client action' };
 
 			if (act == 'kick') {
 				let ban_sec = +(p.ban_sec || 30);
@@ -3553,7 +3561,7 @@ const methods = {
 					if (kr.ok)
 						remote_kicked = true;
 					else
-						remote_err = kr.error || '远端节点踢出终端失败';
+						remote_err = kr.error || 'Could not disconnect the remote client';
 				}
 				if (!remote_kicked || !length(hint_nid) || hint_nid == local_id) {
 					for (let obj in list_hostapd_objects()) {
@@ -3707,7 +3715,7 @@ const methods = {
 				}
 
 				if (!remote_steered && !r.ok && !btm_sent)
-					return { ok: false, error: remote_err || r.error || '发送 802.11v 漫游引导失败' };
+					return { ok: false, error: remote_err || r.error || '802.11v steering request failed' };
 				return { ok: true, steered: true, remote: remote_steered, daemon: r.ok, hostapd_btm: btm_sent };
 			}
 
@@ -3732,11 +3740,11 @@ const methods = {
 				if (length(raw_node) > 0) {
 					pn = normalize_node_id(raw_node);
 					if (!pn)
-						return { ok: false, error: '目标绑定节点 ID 无效' };
+						return { ok: false, error: 'Invalid binding target' };
 				}
 				const pb = lc(trim('' + (p.pinned_band ?? '')));
 				if (length(pb) > 0 && !(pb in [ '2g', '5g' ]))
-					return { ok: false, error: '绑定频段仅支持 2g 或 5g' };
+					return { ok: false, error: 'Choose 2g or 5g' };
 
 				const sec = safe_client_sec(mac);
 				const uci = cursor();
@@ -3755,7 +3763,7 @@ const methods = {
 				return { ok: true, mac: mac, pinned_node: pn, pinned_band: pb };
 			}
 
-			return { ok: false, error: '不支持的终端操作' };
+			return { ok: false, error: 'Unsupported client action' };
 		}
 	},
 
@@ -3763,12 +3771,12 @@ const methods = {
 		args: { payload: {} },
 		call: function(req) {
 			if (!mesh_cfg_enabled())
-				return { ok: false, error: 'Mesh 总开关未启用，请先在「快速设置」勾选“启用 Mesh”' };
+				return { ok: false, error: 'Enable Mesh first' };
 
 			const p = (type(req.args?.payload) == 'object') ? req.args.payload : {};
 			const nid = normalize_node_id(p.node_id || p.target);
 			if (!nid)
-				return { ok: false, error: '目标节点 ID 无效' };
+				return { ok: false, error: 'Invalid target node ID' };
 
 			const keep_cfg = (p.keep_cfg !== false);
 			const pwd = '' + (p.password ?? p.tp_password ?? '');
@@ -3778,18 +3786,18 @@ const methods = {
 			/* Guard against concurrent upgrades */
 			const prev = read_json_file(UPGRADE_STATE_FILE);
 			if (type(prev) == 'object' && prev.active && (time() - +(prev.ts || 0)) < 150)
-				return { ok: false, error: '已有节点固件升级正在进行中，请等待完成' };
+				return { ok: false, error: 'A firmware update is already running' };
 
 			let fw_size = 0;
 			if (!dry_run) {
 				const fst = stat(FW_UPLOAD_PATH);
 				if (!fst || fst.type != 'file')
-					return { ok: false, error: `未检测到已上传的固件文件 (${FW_UPLOAD_PATH})，请先上传固件` };
+					return { ok: false, error: `Upload firmware first: ${FW_UPLOAD_PATH}` };
 				fw_size = +(fst.size || 0);
 				if (fw_size < 65536 || fw_size > 100663296) {
 					if (access(FW_UPLOAD_PATH))
 						unlink(FW_UPLOAD_PATH);
-					return { ok: false, error: '固件文件大小异常（需在 64 KB ~ 96 MB 之间）' };
+					return { ok: false, error: 'Firmware size must be between 64 KB and 96 MB' };
 				}
 			}
 
@@ -3809,7 +3817,7 @@ const methods = {
 						proto: 'zmesh',
 						node_id: nid,
 						progress: 100,
-						message: '本机 sysupgrade 升级接口就绪（未刷写）',
+						message: 'Local sysupgrade ready. No changes written.',
 						error: ''
 					};
 				}
@@ -3819,7 +3827,7 @@ const methods = {
 				if (vrc != 0) {
 					if (access(FW_UPLOAD_PATH))
 						unlink(FW_UPLOAD_PATH);
-					const err_msg = '固件校验失败: ' + (length(vout) > 0 ? substr(vout, 0, 180) : '非法的 OpenWrt/ZWRT 升级包');
+					const err_msg = 'Firmware validation failed: ' + (length(vout) > 0 ? substr(vout, 0, 180) : 'Invalid OpenWrt/ZWRT firmware');
 					const err_res = {
 						ok: false,
 						active: false,
@@ -3848,7 +3856,7 @@ const methods = {
 					sent_bytes: fw_size,
 					total_bytes: fw_size,
 					wait_time: 120,
-					message: '主路由固件校验通过，即将开始写入并重启（约 120 秒），请勿断电',
+					message: 'Firmware verified. The router will flash and restart in about 120 seconds. Keep power connected.',
 					error: '',
 					ts: time()
 				};
@@ -3871,7 +3879,7 @@ const methods = {
 			if (!target_node) {
 				if (!dry_run && access(FW_UPLOAD_PATH))
 					unlink(FW_UPLOAD_PATH);
-				return { ok: false, error: '未找到目标节点' };
+				return { ok: false, error: 'Node not found' };
 			}
 
 			const overrides = read_node_overrides(uci);
@@ -3895,7 +3903,7 @@ const methods = {
 					total_bytes: fw_size,
 					wait_time: 0,
 					message: '',
-					error: '该节点协议暂不支持统一固件升级',
+					error: 'This protocol does not support centralized firmware updates',
 					ts: time()
 				};
 				write_json_file(UPGRADE_STATE_FILE, unsup);
@@ -3904,12 +3912,12 @@ const methods = {
 			if (!match(target_ip, /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/)) {
 				if (!dry_run && access(FW_UPLOAD_PATH))
 					unlink(FW_UPLOAD_PATH);
-				return { ok: false, error: '未解析到 TP-Link 节点的局域网 IP 地址，请确认节点在线' };
+				return { ok: false, error: 'Cannot resolve the TP-Link LAN address. Check that the node is online.' };
 			}
 			if (!access(FW_HELPER_BIN)) {
 				if (!dry_run && access(FW_UPLOAD_PATH))
 					unlink(FW_UPLOAD_PATH);
-				return { ok: false, error: `缺少升级辅助组件 zmesh-upgrade (${FW_HELPER_BIN})` };
+				return { ok: false, error: `Missing upgrade helper: ${b_label}IN` };
 			}
 
 			let pass_arg = '';
@@ -3930,7 +3938,7 @@ const methods = {
 				const st = read_json_file(UPGRADE_STATE_FILE);
 				return (rc == 0 && st?.ok)
 					? { ok: true, ...st }
-					: { ok: false, error: st?.error || 'TP-Link 节点升级通道探针失败', ...(st || {}) };
+					: { ok: false, error: st?.error || 'TP-Link upgrade probe failed', ...(st || {}) };
 			}
 
 			write_json_file(UPGRADE_STATE_FILE, {
@@ -3943,7 +3951,7 @@ const methods = {
 				sent_bytes: 0,
 				total_bytes: fw_size,
 				wait_time: 0,
-				message: '正在启动 TP-Link 节点固件推送任务...',
+				message: 'Starting TP-Link firmware transfer…',
 				error: '',
 				ts: time()
 			});
@@ -3956,7 +3964,7 @@ const methods = {
 				proto: 'tplink-easymesh',
 				node_id: nid,
 				progress: 2,
-				message: '已开始向 TP-Link 节点推送固件'
+				message: 'TP-Link firmware transfer started'
 			};
 		}
 	}

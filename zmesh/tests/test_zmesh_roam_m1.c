@@ -590,7 +590,11 @@ static void test_pair_revision(void)
 	st->association_hooks = 1;
 	st->port_hooks = 2;
 	st->owner_conflicts = 7;
+	st->delivery[0].last_wsc_mono_ms = 6406184695ULL;
+	st->delivery[0].sent = 3;
 	rpc_handle_status(st, response, sizeof(response));
+	assert(strstr(response, "\"m2_mask\":3,\"last_wsc_mono_ms\":6406184695,"));
+	assert(strstr(response, "\"now_mono_ms\":") && strstr(response, "\"last_mono_ms\":"));
 	assert(strstr(response, "lab24") && !strstr(response, "fixture-"));
 	assert(strstr(response, "\"daemon\":\"" ZMESH_VERSION_STR "\",\"ir\":\"" ZMESH_VERSION_STR "\""));
 	assert(strstr(response, "\"total\":5,\"hooks_executed\":3"));

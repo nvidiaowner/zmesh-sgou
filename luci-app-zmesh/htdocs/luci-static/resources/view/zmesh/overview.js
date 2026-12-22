@@ -119,9 +119,9 @@ return view.extend({
 					E('div', { 'class': 'zmesh-roam-kpi-note' }, _('Hysteresis') + ' ' + String(re.roam_hysteresis || 8) + ' dB · ' + (re.roam_auto_steer !== false ? _('Auto-Steer ON') : _('Auto-Steer OFF')))
 				]),
 				E('div', { 'class': 'zmesh-roam-kpi' }, [
-					E('div', { 'class': 'zmesh-roam-kpi-label' }, _('无线关联变化 / 桥端口迁移')),
+					E('div', { 'class': 'zmesh-roam-kpi-label' }, _('Association changes / bridge port moves')),
 					E('div', { 'class': 'zmesh-roam-kpi-val' }, Number(re.association_roams || 0) + ' / ' + reactiveMig),
-					E('div', { 'class': 'zmesh-roam-kpi-note' }, 'FDB ' + fdbFlushes + ' · RARP ' + rarpSent + ' · 忽略冲突 ' + Number(re.owner_conflicts || 0))
+					E('div', { 'class': 'zmesh-roam-kpi-note' }, 'FDB ' + fdbFlushes + ' · RARP ' + rarpSent + ' · ' + _('Ignored conflicts') + ' ' + Number(re.owner_conflicts || 0))
 				]),
 				E('div', { 'class': 'zmesh-roam-kpi' }, [
 					E('div', { 'class': 'zmesh-roam-kpi-label' }, _('L2 Two-Phase BTM Steering')),
@@ -848,8 +848,8 @@ return view.extend({
 							'class': 'zmesh-btn',
 							'click': function() {
 								api.meshAction({ cmd: 'sync_all' }).then(function(result) {
-									if (!result.ok) throw new Error(result.error || '同步失败');
-									ui.addTimeLimitedNotification(null, E('p', {}, _('下发已启动，请在无线配置页查看各节点结果')), 4000, 'notice');
+									if (!result.ok) throw new Error(result.error || _('Sync failed'));
+									ui.addTimeLimitedNotification(null, E('p', {}, _('Update started. Check each node on the Wireless & Mesh page.')), 4000, 'notice');
 								}).catch(function(e) {
 									ui.addNotification(null, E('p', {}, e.message), 'error');
 								});

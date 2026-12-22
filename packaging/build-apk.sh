@@ -27,6 +27,7 @@ ir=$work/zmeshd-ir
 daemon=$work/zmeshd
 cli=$work/zmesh-ctl
 ui=$work/luci-app-zmesh
+zh=$work/luci-i18n-zmesh-zh-cn
 mkdir -p "$ir"/usr/{lib/zmesh/modules,share/zmesh/profiles} "$daemon"/usr/sbin "$cli"/usr/bin
 cd zmesh
 version=$(sed -n 's/^PKG_VERSION:=//p' version.mk)-r$(sed -n 's/^PKG_RELEASE:=//p' version.mk)
@@ -55,10 +56,12 @@ install -Dm755 files/90-zmesh-migrate "$daemon/etc/uci-defaults/90-zmesh-migrate
 install -Dm755 files/sync-local-wifi.uc "$daemon/usr/libexec/zmesh/sync-local-wifi"
 install -Dm755 files/10-bridge-fdb.sh "$daemon/usr/libexec/zmesh/hooks.d/roam.d/10-bridge-fdb.sh"
 cd ../luci-app-zmesh
+mkdir -p "$zh/usr/lib/lua/luci/i18n"
+"${PO2LMO:-po2lmo}" po/zh_Hans/zmesh.po "$zh/usr/lib/lua/luci/i18n/zmesh.zh-cn.lmo"
 cp -R root/usr "$ui/"
 cp -R htdocs "$ui/www"
 find "$ui" -type f -exec chmod 644 {} +
-find "$work"/{zmeshd,zmeshd-ir,zmesh-ctl,luci-app-zmesh} -type d -exec chmod 755 {} +
+find "$zh" "$work"/{zmeshd,zmeshd-ir,zmesh-ctl,luci-app-zmesh} -type d -exec chmod 755 {} +
 pack() {
     local name=$1 target=$2 depends=$3 desc=$4
     shift 4
@@ -76,8 +79,10 @@ pack zmeshd "$arch" "libc ip-bridge zmeshd-ir=$version ucode ucode-mod-uci ucode
     --script "post-upgrade:$work/restart" --script "pre-deinstall:$work/stop"
 pack luci-app-zmesh noarch "luci-base rpcd-mod-ucode zmeshd=$version zmesh-ctl=$version" 'LuCI management for ZMesh SGOU' \
     --script "post-install:$work/reload" --script "post-upgrade:$work/reload" --script "post-deinstall:$work/reload"
+pack luci-i18n-zmesh-zh-cn noarch "luci-app-zmesh=$version" 'Simplified Chinese translation for ZMesh' \
+    --script "post-install:$work/reload" --script "post-upgrade:$work/reload" --script "post-deinstall:$work/reload"
 cd "$out"
-packages=(zmeshd-ir-"$version".apk zmeshd-"$version".apk zmesh-ctl-"$version".apk luci-app-zmesh-"$version".apk)
+packages=(zmeshd-ir-"$version".apk zmeshd-"$version".apk zmesh-ctl-"$version".apk luci-app-zmesh-"$version".apk luci-i18n-zmesh-zh-cn-"$version".apk)
 "$APK" --keys-dir "$work/public" verify "${packages[@]}"
 "$APK" mkndx --keys-dir "$work/public" --sign "$SIGN_KEY" --output packages.adb "${packages[@]}"
 "$APK" --keys-dir "$work/public" verify packages.adb

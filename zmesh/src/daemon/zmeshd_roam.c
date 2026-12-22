@@ -18,6 +18,7 @@ void zmeshd_roam_init(struct zmeshd_roam_engine *eng)
 	if (!eng)
 		return;
 	memset(eng, 0, sizeof(*eng));
+	eng->cooldown_ms = ZMESH_ROAM_DEFAULT_COOLDOWN_SEC * 1000ULL;
 }
 
 struct zmesh_sta_track_entry *
@@ -192,7 +193,7 @@ zmeshd_roam_observe_sta(struct zmeshd_roam_engine *eng,
 		if (e->btm_inflight) {
 			e->btm_inflight = false;
 			e->reject_streak = 0U;
-			e->cooldown_until_ms = now_ms + ZMESH_ROAM_ACCEPT_LOCK_MS;
+			e->cooldown_until_ms = now_ms + eng->cooldown_ms;
 			eng->btm_accepted++;
 		}
 	}
@@ -227,7 +228,7 @@ zmeshd_roam_observe_sta(struct zmeshd_roam_engine *eng,
 			if (e->btm_inflight) {
 				e->btm_inflight = false;
 				e->reject_streak = 0U;
-				e->cooldown_until_ms = now_ms + ZMESH_ROAM_ACCEPT_LOCK_MS;
+				e->cooldown_until_ms = now_ms + eng->cooldown_ms;
 				eng->btm_accepted++;
 			}
 		}
@@ -460,11 +461,12 @@ void zmeshd_roam_record_transition(struct zmeshd_roam_engine *eng,
 	}
 	{
 		struct zmesh_sta_track_entry *me = zmeshd_roam_find_sta(eng, sta_mac);
-		if (me && me->btm_inflight) {
+		if (me) {
+			if (me->btm_inflight)
+				eng->btm_accepted++;
 			me->btm_inflight = false;
 			me->reject_streak = 0U;
-			me->cooldown_until_ms = now_ms + ZMESH_ROAM_ACCEPT_LOCK_MS;
-			eng->btm_accepted++;
+			me->cooldown_until_ms = now_ms + eng->cooldown_ms;
 		}
 	}
 	e = zmeshd_roam_find_sta_const(eng, sta_mac);
@@ -544,7 +546,7 @@ void zmeshd_roam_on_btm_report(struct zmeshd_roam_engine *eng,
 	if (status_code == 0U) {
 		e->btm_inflight = false;
 		e->reject_streak = 0U;
-		e->cooldown_until_ms = now_ms + ZMESH_ROAM_ACCEPT_LOCK_MS;
+		e->cooldown_until_ms = now_ms + eng->cooldown_ms;
 		eng->btm_accepted++;
 		zmeshd_roam_push_trace(eng, now_ms, "btm_accept",
 				       sta_mac, e->owner_al, e->bssid,
@@ -566,11 +568,13 @@ void zmeshd_roam_on_datapath_roam(struct zmeshd_roam_engine *eng,
 	if (!eng || !sta_mac)
 		return;
 	e = zmeshd_roam_find_sta(eng, sta_mac);
-	if (!e || !e->btm_inflight)
+	if (!e)
+		return;
+	e->reject_streak = 0U;
+	e->cooldown_until_ms = now_ms + eng->cooldown_ms;
+	if (!e->btm_inflight)
 		return;
 	e->btm_inflight = false;
-	e->reject_streak = 0U;
-	e->cooldown_until_ms = now_ms + ZMESH_ROAM_ACCEPT_LOCK_MS;
 	eng->btm_accepted++;
 	zmeshd_roam_push_trace(eng, now_ms, "btm_accept",
 			       sta_mac, e->owner_al, e->bssid,

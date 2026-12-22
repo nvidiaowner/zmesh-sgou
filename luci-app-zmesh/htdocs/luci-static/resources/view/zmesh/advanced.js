@@ -65,6 +65,7 @@ return view.extend({
 		var v11 = E('input', { 'type': 'checkbox', 'checked': cfg.ieee80211v !== false ? 'checked' : null, 'disabled': disAttr });
 		var bandSteerChk = E('input', { 'type': 'checkbox', 'checked': cfg.band_steer !== false ? 'checked' : null, 'disabled': disAttr });
 		var roamAutoChk = E('input', { 'type': 'checkbox', 'checked': cfg.roam_auto_steer !== false ? 'checked' : null, 'disabled': disAttr });
+		var cooldownIn = E('input', { 'class': 'zmesh-input', 'type': 'number', 'min': '5', 'max': '3600', 'value': String(cfg.roam_cooldown || 45), 'disabled': disAttr });
 		var roamHystIn = E('input', { 'class': 'zmesh-input', 'type': 'number', 'min': '2', 'max': '25', 'value': String(cfg.roam_hysteresis || 8), 'disabled': disAttr });
 		var rssi2gIn = E('input', { 'class': 'zmesh-input', 'type': 'number', 'min': '-95', 'max': '-40', 'value': String(cfg.roam_rssi_2g || -78), 'disabled': disAttr });
 		var rssi5gIn = E('input', { 'class': 'zmesh-input', 'type': 'number', 'min': '-95', 'max': '-40', 'value': String(cfg.roam_rssi_5g || cfg.rssi_steer_threshold || -74), 'disabled': disAttr });
@@ -315,6 +316,7 @@ return view.extend({
 					ieee80211v: v11.checked,
 					band_steer: bandSteerChk.checked,
 					roam_auto_steer: roamAutoChk.checked,
+					roam_cooldown: Number(cooldownIn.value),
 					roam_hysteresis: Number(roamHystIn.value),
 					roam_rssi_2g: Number(rssi2gIn.value),
 					roam_rssi_5g: Number(rssi5gIn.value),
@@ -492,18 +494,20 @@ return view.extend({
 						E('label', {}, _('Active BTM Roam Arbitrator')),
 						E('label', { 'style': 'font-size:12.5px;color:var(--zmesh-muted);display:flex;align-items:center;gap:6px;' }, [
 							roamAutoChk,
-							(' ' + _('Enable proactive Soft/Hard BTM steering (disabling keeps L0 <1ms flush and L1 802.11k neighbor reports active)'))
+							(' ' + _('Suggest a different access point when the current signal stays weak.'))
 						])
 					]),
 					E('div', { 'class': 'zmesh-row' }, [ E('label', {}, _('5G Band Steering')), bandSteerChk ]),
-					E('div', { 'class': 'zmesh-row' }, [ E('label', {}, _('Anti-Ping-Pong Hysteresis (dB)')), roamHystIn ]),
+					E('div', { 'class': 'zmesh-row' }, [ E('label', {}, _('Steering Score Margin')), roamHystIn ]),
+					E('div', { 'class': 'zmesh-row' }, [ E('label', {}, _('Steering Cooldown (s)')), cooldownIn ]),
+					E('div', { 'class': 'zmesh-sub' }, _('After a roam, pause automatic steering for this client. Clients can still roam on their own. The margin compares scores, not measured signal levels.')),
 					E('div', { 'class': 'zmesh-row' }, [ E('label', {}, _('2.4G Roaming Threshold (dBm)')), rssi2gIn ]),
 					E('div', { 'class': 'zmesh-row' }, [ E('label', {}, _('5G Roaming Threshold (dBm)')), rssi5gIn ]),
 					E('div', { 'class': 'zmesh-row' }, [
-						E('label', {}, _('Weak-Signal Force Kick')),
+						E('label', {}, _('Critical Signal: Hard BTM')),
 						E('label', { 'style': 'font-size:12.5px;color:var(--zmesh-muted);display:flex;align-items:center;gap:6px;' }, [
 							roamForceChk,
-							(' ' + _('Disconnect and steer client when signal stays 8 dB below threshold and another online node is available'))
+							(' ' + _('Allow a disassociation warning after at least 6 s of critical signal (−84 dBm or worse) with a higher-scoring candidate. The target signal may be estimated. Reconnection is not guaranteed.'))
 						])
 					]),
 					E('div', { 'class': 'zmesh-row' }, [ E('label', {}, _('Beacon Interval (40~1000 ms)')), beaconIntIn ]),
@@ -566,8 +570,8 @@ return view.extend({
 						E('h3', { 'class': 'zmesh-title' }, _('Protocol & Driver Support')),
 						E('div', { 'class': 'zmesh-sub' }, _('Inspect supported wireless drivers, backhaul modes, and Mesh protocol compatibility'))
 					]),
-					dash.roam_stats ? api.pill('ok', '无线关联 ' + dash.roam_stats.association_roams +
-						' · 端口迁移 ' + dash.roam_stats.port_roams + ' · Hook ' + dash.roam_stats.hooks_executed +
+					dash.roam_stats ? api.pill('ok', _('Associations') + ' ' + dash.roam_stats.association_roams +
+						' · ' + _('Port changes') + ' ' + dash.roam_stats.port_roams + ' · Hook ' + dash.roam_stats.hooks_executed +
 						' · FDB ' + dash.roam_stats.flushed_fdb) : ''
 				]),
 				vendorRows.length ? E('div', { 'class': 'zmesh-table-wrap', 'style': 'margin-bottom:14px;' }, [
