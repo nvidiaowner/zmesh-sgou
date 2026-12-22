@@ -3962,9 +3962,32 @@ static bool broadcast_autocfg_renew(struct zmeshd_state *st)
 
 /* ---- Stack-Isolated JSON-RPC Method Handlers (FG-ZRM-37) ---- */
 
+static void format_roam_stats(const struct zmeshd_state *st, char *out, size_t size)
+{
+	snprintf(out, size,
+		       "{\"total\":%llu,\"hooks_executed\":%llu,"
+		       "\"association_roams\":%llu,\"port_roams\":%llu,\"owner_conflicts\":%llu,"
+		       "\"association_hooks\":%llu,\"port_hooks\":%llu,\"btm_accepted\":%llu,\"btm_rejected\":%llu,"
+		       "\"reactive_migrations\":%llu,"
+		       "\"fdb_flushes\":%llu,\"rarp_sent\":%llu,"
+		       "\"last_mac\":\"%s\",\"last_ts_ms\":%llu}",
+		       (unsigned long long)(st->association_roams + st->port_roams),
+		       (unsigned long long)(st->association_hooks + st->port_hooks),
+		       (unsigned long long)st->association_roams, (unsigned long long)st->port_roams,
+		       (unsigned long long)st->owner_conflicts,
+		       (unsigned long long)st->association_hooks, (unsigned long long)st->port_hooks,
+		       (unsigned long long)st->roam.btm_accepted, (unsigned long long)st->roam.btm_rejected,
+		       (unsigned long long)st->dp.reactive_migrations,
+		       (unsigned long long)st->dp.fdb_flushes,
+		       (unsigned long long)st->dp.rarp_sent,
+		       st->last_roam_mac,
+		       (unsigned long long)st->last_roam_ms);
+}
+
 ZMESH_NOINLINE
 static void rpc_handle_status(struct zmeshd_state *st, char *resp, size_t resp_sz)
 {
+	char stats[640];
 	char al_mac_s[18], essid[72], essid5[72];
 	size_t i, online_cnt = 0U;
 	bool ext_avail = zmeshd_ir_has_capability(&st->ir, ZMESH_MOD_CAP_ZMESH_EXT);
@@ -3980,9 +4003,11 @@ static void rpc_handle_status(struct zmeshd_state *st, char *resp, size_t resp_s
 	}
 	zmesh_json_escape(essid, sizeof(essid), st->pair_peer_count ? st->pair_bands[0].ssid : st->intent.ssid);
 	zmesh_json_escape(essid5, sizeof(essid5), st->pair_bands[1].ssid);
+	format_roam_stats(st, stats, sizeof(stats));
 	(void)snprintf(resp, resp_sz,
 		       "{\"jsonrpc\":\"2.0\",\"result\":{"
 		       "\"version\":\"%s\",\"role\":\"%s\",\"bridge\":\"%.31s\","
+		       "\"components\":{\"daemon\":\"%s\",\"ir\":\"%s\"},"
 		       "\"al_mac\":\"%s\",\"l2_active\":%s,\"udp_active\":%s,"
 		       "\"uptime_ms\":%llu,\"nodes_total\":%zu,\"nodes_online\":%zu,"
 		       "\"modules_loaded\":%zu,\"profiles_loaded\":%zu,"
@@ -3990,15 +4015,11 @@ static void rpc_handle_status(struct zmeshd_state *st, char *resp, size_t resp_s
 		       "\"pair_mode\":\"%s\",\"pair_remaining\":%u,"
 		       "\"ssid\":\"%s\",\"ssid_5g\":\"%s\",\"controller_only\":%s,"
 		       "\"config_revision\":%u,\"renewing\":%zu,\"renew_failed\":%s,\"roam_events\":%llu,"
-		       "\"roam_stats\":{\"total\":%llu,\"hooks_executed\":%llu,"
-		       "\"association_roams\":%llu,\"port_roams\":%llu,\"owner_conflicts\":%llu,"
-		       "\"association_hooks\":%llu,\"port_hooks\":%llu,\"btm_accepted\":%llu,\"btm_rejected\":%llu,"
-		       "\"reactive_migrations\":%llu,"
-		       "\"fdb_flushes\":%llu,\"rarp_sent\":%llu,"
-		       "\"last_mac\":\"%s\",\"last_ts_ms\":%llu},"
+		       "\"roam_stats\":%s,"
 		       "\"rx_frames\":%llu,\"tx_frames\":%llu,"
 		       "\"wsc_handshakes\":%llu,\"wsc_m2_sent_since_start\":%llu,\"rpc_count\":%llu",
 		       ZMESH_VERSION_STR, zmesh_role_name(st->role), st->bridge,
+		       ZMESH_VERSION_STR, zmeshd_ir_version(),
 		       al_mac_s,
 		       st->net.l2_active ? "true" : "false",
 		       st->net.udp_active ? "true" : "false",
@@ -4009,17 +4030,7 @@ static void rpc_handle_status(struct zmeshd_state *st, char *resp, size_t resp_s
 		       essid, essid5, st->controller_only ? "true" : "false",
 		       st->revision, st->renewing, st->renew_failed ? "true" : "false",
 		       (unsigned long long)(st->association_roams + st->port_roams),
-		       (unsigned long long)(st->association_roams + st->port_roams),
-		       (unsigned long long)(st->association_hooks + st->port_hooks),
-		       (unsigned long long)st->association_roams, (unsigned long long)st->port_roams,
-		       (unsigned long long)st->owner_conflicts,
-		       (unsigned long long)st->association_hooks, (unsigned long long)st->port_hooks,
-		       (unsigned long long)st->roam.btm_accepted, (unsigned long long)st->roam.btm_rejected,
-		       (unsigned long long)st->dp.reactive_migrations,
-		       (unsigned long long)st->dp.fdb_flushes,
-		       (unsigned long long)st->dp.rarp_sent,
-		       st->last_roam_mac,
-		       (unsigned long long)st->last_roam_ms,
+		       stats,
 		       (unsigned long long)st->net.rx_frames,
 		       (unsigned long long)st->net.tx_frames,
 		       (unsigned long long)st->wsc_handshakes,
@@ -4350,6 +4361,7 @@ static void rpc_handle_roam_trigger(struct zmeshd_state *st, const char *req,
 ZMESH_NOINLINE
 static void format_roam_status_json(struct zmeshd_state *st, char *out, size_t out_sz)
 {
+	char stats[640];
 	size_t off = 0U, ccnt, i, tracked = 0U;
 	uint16_t mdid;
 	uint8_t r;
@@ -4360,6 +4372,7 @@ static void format_roam_status_json(struct zmeshd_state *st, char *out, size_t o
 	zmeshd_reconcile_ft_state(st, zmesh_mono_ms());
 	mdid = st->roam_cfg.mobility_domain ? st->roam_cfg.mobility_domain : 0x5A4DU;
 	zmesh_json_escape(ereason, sizeof(ereason), st->ft_block_reason);
+	format_roam_stats(st, stats, sizeof(stats));
 	for (i = 0U; i < ZMESH_STA_CACHE_SLOTS; ++i) {
 		if (st->roam.sta_cache[i].used)
 			tracked++;
@@ -4438,6 +4451,7 @@ static void format_roam_status_json(struct zmeshd_state *st, char *out, size_t o
 	off += (size_t)snprintf(
 		out + off, out_sz - off,
 		"],\"association_roams\":%llu,\"owner_conflicts\":%llu,"
+		"\"roam_stats\":%s,"
 		"\"datapath\":{\"reactive_migrations\":%llu,\"roam_events\":%llu,"
 		"\"fdb_flushes\":%llu,\"rarp_sent\":%llu,\"idem_suppressed\":%llu},"
 		"\"steering\":{\"soft_btm_sent\":%llu,\"hard_btm_sent\":%llu,"
@@ -4446,6 +4460,7 @@ static void format_roam_status_json(struct zmeshd_state *st, char *out, size_t o
 		"\"tracked_stas\":%zu,\"invalid_rssi_dropped\":%llu},"
 		"\"recent_events\":[",
 		(unsigned long long)st->association_roams, (unsigned long long)st->owner_conflicts,
+		stats,
 		(unsigned long long)st->dp.reactive_migrations,
 		(unsigned long long)st->port_roams,
 		(unsigned long long)st->dp.fdb_flushes,
@@ -4965,6 +4980,10 @@ int main(int argc, char **argv)
 	uint16_t extra_ets[16];
 	size_t extra_cnt;
 
+	if (argc == 2 && !strcmp(argv[1], "--version")) {
+		printf("zmeshd %s (libzmeshd_ir %s)\n", ZMESH_VERSION_STR, zmeshd_ir_version());
+		return 0;
+	}
 	st = zmeshd_state_alloc();
 	if (!st)
 		return 1;

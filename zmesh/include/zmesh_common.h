@@ -14,7 +14,9 @@
 extern "C" {
 #endif
 
-#define ZMESH_VERSION_STR       "1.1.1"
+#ifndef ZMESH_VERSION_STR
+#define ZMESH_VERSION_STR       "development"
+#endif
 #define ZMESH_ETH_P_1905        0x893AU
 #define ZMESH_ETH_P_LLDP        0x88CCU
 #define ZMESH_UDP_FALLBACK_PORT 19051U

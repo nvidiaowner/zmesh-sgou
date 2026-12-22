@@ -6,25 +6,40 @@
 
 在主路由执行 `cat /etc/apk/arch`。以下发布物限 `aarch64_cortex-a53` 和 APK v3，不能装到 opkg 系统。请先保存路由配置，并保留能直接管理主路由的有线连接。
 
-从 [Releases](https://github.com/nvidiaowner/zmesh-sgou/releases) 取得压缩包，核对发布来源与随附公钥。将压缩包传至主路由 `/tmp`。在 SSH 中执行：
+从 [Releases](https://github.com/nvidiaowner/zmesh-sgou/releases) 取得合辑，放到主路由 `/tmp`。r3 起使用独立的 SGOU 项目发布公钥。它等同于为本机新增一个可信软件发布者，**不是 OpenWrt 官方项目的签名**。请先通过可信渠道确认下方公钥文件指纹。若系统已有同名密钥但内容不同，停止安装，先核查密钥轮换。
 
 ```sh
 cd /tmp
-tar -xzf zmesh-sgou-1.1.1-r2-aarch64_cortex-a53.tar.gz
-cd zmesh-sgou-1.1.1-r2-aarch64_cortex-a53
-mkdir -p keys
-cp /etc/apk/keys/*.pem sgou-1.1.1.pem keys/
-apk --keys-dir "$PWD/keys" verify ./*.apk &&
-apk --keys-dir "$PWD/keys" add --simulate ./*.apk
+tar -xzf zmesh-sgou-1.1.1-r3-aarch64_cortex-a53.tar.gz
+cd zmesh-sgou-1.1.1-r3-aarch64_cortex-a53
+(
+    set -e
+    key=zmesh-sgou-release.pem
+    echo '341e0fc9723627f340c2de0f5975b1ee77acbb7291712cf34040390c59e188e6  zmesh-sgou-release.pem' | sha256sum -c -
+    if [ -e "/etc/apk/keys/$key" ]; then
+        cmp "$key" "/etc/apk/keys/$key"
+    else
+        cp "$key" "/etc/apk/keys/$key"
+        chmod 644 "/etc/apk/keys/$key"
+    fi
+    apk verify packages.adb ./*.apk
+    apk add --simulate ./*.apk
+)
 ```
 
-确认四个包都通过签名检查且模拟安装没有非预期删除，再运行：
+确认一个索引、四个 APK 均返回 OK，模拟安装没有非预期操作，再执行 `apk add ./*.apk`。需要按包名安装时，也可用 `apk --repository "$PWD/packages.adb" add --upgrade zmeshd-ir zmeshd zmesh-ctl luci-app-zmesh`。两种方式均使用系统默认密钥目录，不修改已有 feed。索引与 APK 均有签名；`index.json` 是可读摘要，不是信任依据。
+
+升级后比对包管理器、单独执行的程序和正在运行的进程：
 
 ```sh
-apk --keys-dir "$PWD/keys" add ./*.apk
+apk list -I | grep zmesh
+zmesh-ctl --version
+zmesh-upgrade --version
+zmeshd --version
+zmesh-ctl status | jsonfilter -e '@.result.version' -e '@.result.components'
 ```
 
-这里仅对当前命令使用附加公钥。四个包要同版本安装：`zmeshd-ir`、`zmesh-ctl`、`zmeshd`、`luci-app-zmesh`。依赖由路由器原有软件源提供。
+四个包、CLI、升级工具、守护进程和它加载的 IR 库均应为 `1.1.1-r3`。如磁盘已升级但运行态不符，检查启动脚本和服务日志，再重启 zmeshd。`config_revision` 是无线配置版本，不是软件版本。
 
 **从散装版迁移**：先备份原文件、`/etc/config/zmesh` 和 `/etc/zmesh` 到本机安全目录。APK 可能将新启动脚本保留为 `/etc/init.d/zmeshd.apk-new`，核对差异并采用新版启动脚本，保留原 UCI 配置，不要用 `/etc/config/zmesh.apk-new` 覆盖。已有 `pair_peer` 和 `band-1`、`band-2` 文件时跳过初始化，启用 `uci set zmesh.global.controller_only=1; uci commit zmesh` 后执行 `/etc/init.d/zmeshd enable`、`/etc/init.d/zmeshd restart`。
 
@@ -58,7 +73,7 @@ config node 'node_02_00_00_00_00_01'
     option band_5g_htmode 'EHT80'
 ```
 
-修改后重启 zmeshd。登记值只补充缺失的信道；真实工作信道报告优先。可选 `inventory_fw` 仅作版本登记，需在升级固件后人工更新。无上报的发射功率和 LED 状态为未知，有线回程没有无线 RSSI。
+修改后重启 zmeshd。登记值只补充缺失的信道；真实工作信道报告优先。固件版本只取设备上报值，不再读取 `inventory_fw`；若未上报，两端的 `fw_ver` 均为空。无上报的发射功率和 LED 状态为未知，有线回程没有无线 RSSI。
 
 ## 改密、核对与恢复
 
@@ -67,19 +82,20 @@ config node 'node_02_00_00_00_00_01'
 - `zmesh-ctl renew` 依次重发当前双频配置；`zmesh-ctl renew rollback` 恢复上一版并再次下发。旧的 `sync SSID` 不用于此模式。
 - `config_revision` 是期望版本。每台的 `delivery` 包含版本、上次发送时间、`m2_mask`（1 为 2.4 GHz、2 为 5 GHz、3 为双频）、`topology_checked` 和实时 `ssid_match`。M2 发送以及名称一致都不能证明密码已生效，请用终端重新连接各 AP 的两个频段。不要用 `encrypted_ready` 判断中兴 WSC 成败。
 - `wsc_handshakes` 保留原兼容口径，等于本进程的 `wsc_m2_sent_since_start`。服务重启时清零，节点记录保留。配网目录 `/etc/zmesh/pairing` 仅限 root 访问，含明文密钥和回退配置；不要公开或上传备份。
+- `zmesh-ctl status` 与 `zmesh-ctl roam-status` 统一从 `@.result.roam_stats` 取数，例如 `zmesh-ctl roam-status | jsonfilter -e '@.result.roam_stats'`。旧接口的顶层字段与 `datapath.roam_events` 仍保留。
 - `association_roams` 统计无线归属变化，`port_roams` 和 `datapath.roam_events` 统计桥端口迁移。旧 `total` 是两类事件之和，不代表去重的漫游次数。`association_hooks`、`port_hooks` 是分别启动的 Hook 数；`hooks_executed` 是两者之和，不是执行成功数。BTM 接受/拒绝独立统计。
 - 链路指标不创建或迁移关联。同一上联端口或端口证据不足时，冲突快照不能抢占已有归属。明确关联事件可跨 AP 迁移，变更后保护 5 秒；`owner_conflicts` 统计被抑制的冲突。关闭强制漫游时，登记模式只发软引导。终端可以拒绝，802.11r 对异构节点保持自动门控。
 
 ## 软件版本回退与构建
 
-保留上版四个签名包和公钥。使用上一版独立目录和对应公钥，按上面的方式一次安装旧版四包，先模拟确认降级方案。包降级与无线配置回退是两件事。老版散装程序不识别新版 active 文件，回退散装版本需一并恢复此前备份的匹配配置。
+把上一版四个签名包放进独立目录。核对它们的公钥，执行 `apk verify ./*.apk`、`apk add --simulate ./*.apk`，确认降级方案后执行 `apk add ./*.apk`。r2 使用旧公钥 `sgou-1.1.1.pem`，回退时需单独核实并临时信任，回到 r3 后可移除本次临时添加的旧公钥。r2 的运行时只显示 1.1.1，修订号以包记录为准。包回退与无线配置回退是两件事。
 
-构建需要 Linux、GNU make、OpenWrt 25.12 filogic musl 工具链、带 mkpkg 的 apk-tools v3、可用的用户命名空间及自己的签名密钥。仓库根目录执行：
+### 发布者构建
+
+使用 Linux、GNU make、OpenWrt 25.12 filogic SDK、可用的用户命名空间。版本来自 `zmesh/version.mk`。签名按 [OpenWrt 的 APK 索引规则](https://github.com/openwrt/openwrt/blob/openwrt-25.12/package/Makefile) 使用 prime256v1。使用 SDK 的 apk 工具逐包签名并生成签名索引，脚本会校验公钥和全部产物。
 
 ```sh
-CROSS_COMPILE=/path/to/bin/aarch64-openwrt-linux- \
-STAGING_DIR=/path/to/staging APK=/path/to/apk SIGN_KEY=/private/key.pem \
-bash packaging/build-apk.sh
+SDK=/path/to/openwrt-sdk SIGN_KEY=/private/private-key.pem bash packaging/build-apk.sh
 ```
 
-产物在 `build/packages`。只分发对应的版本和公钥。
+私钥应保存在仓库和临时目录之外，限定为发布者可读并安全备份，不要每次构建都重新生成。独立 Fork 应生成自己的密钥，替换 `packaging/zmesh-sgou-release.pem`，并独立公布可信指纹。产物位于 `build/packages/1.1.1-r3/`。

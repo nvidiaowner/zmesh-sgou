@@ -15,6 +15,8 @@ extern "C" {
 #define ZMESHD_IR_MAX_MODULES   32U
 #define ZMESHD_IR_MAX_PROFILES  64U
 
+const char *zmeshd_ir_version(void);
+
 struct zmeshd_ir_mod_entry {
 	const struct zmesh_mod_desc *desc;
 	void                        *dl_handle;

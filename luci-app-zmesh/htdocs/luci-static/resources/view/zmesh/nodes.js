@@ -598,7 +598,8 @@ return view.extend({
 			var canReboot = (caps.reboot !== undefined) ? !!caps.reboot : (!isExtAp && n.proto !== 'easymesh');
 			var ledStatus = (n.light_state === 1 || n.light_state === 0 || n.led_state === 'on' || n.led_state === 'off') ?
 				((' ' + _('· LED:') + ' ') + ((n.light_state === 1 || n.led_state === 'on') ? _('Always On') : _('Turned Off'))) : '';
-			var fwStatus = n.fw_ver ? ((' ' + _('· Firmware:') + ' ') + n.fw_ver) : '';
+			var fwStatus = n.fw_ver ? ((' ' + _('· Firmware:') + ' ') + n.fw_ver) :
+				(n.proto_id === 'zte_oem' ? ' · 固件版本：未上报' : '');
 			var portStrip = api.renderPortStrip(n.ports);
 			var fttrMetaLine = '';
 			if (isFttr && n.fttr_sn) {

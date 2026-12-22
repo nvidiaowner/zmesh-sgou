@@ -8,7 +8,9 @@
 #     make -f Makefile.standalone ZMESH_BUILTIN_MODS="easymesh tplink_tpds" ZMESH_DYN_MODS="zte_oem" all
 
 CC                 ?= clang
+include version.mk
 CFLAGS             := -std=gnu11 -O2 -g -Wall -Wextra -Werror -Iinclude
+override CFLAGS    += $(ZMESH_VERSION_FLAG)
 SAN_FLAGS          := -fsanitize=address,undefined
 BUILD_DIR          ?= /tmp/zmesh-controller-build
 

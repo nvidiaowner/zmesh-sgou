@@ -9,6 +9,7 @@
  *  - Single-pass score-based Wire <-> Canonical IR translation
  */
 #include "zmeshd_ir.h"
+#include "zmesh_common.h"
 
 #include <dirent.h>
 #include <stdarg.h>
@@ -19,6 +20,11 @@
 #ifndef ZMESH_STATIC_ONLY
 #include <dlfcn.h>
 #endif
+
+const char *zmeshd_ir_version(void)
+{
+	return ZMESH_VERSION_STR;
+}
 
 /* Compile-time ABI v1 size lock on LP64 / AArch64 targets */
 _Static_assert(sizeof(void *) != 8U || sizeof(struct zmesh_mod_desc) == 72U,

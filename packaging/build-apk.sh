@@ -1,13 +1,22 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
-: "${CROSS_COMPILE:?OpenWrt target toolchain prefix}" "${APK:?apk-tools v3}" "${SIGN_KEY:?private signing key}"
+: "${SDK:?OpenWrt 25.12 SDK root}" "${SIGN_KEY:?private signing key}"
+SDK=$(realpath "$SDK")
+SIGN_KEY=$(realpath "$SIGN_KEY")
+export STAGING_DIR="$SDK/staging_dir"
+APK="$STAGING_DIR/host/bin/apk"
+openssl="$STAGING_DIR/host/bin/openssl"
+export OPENSSL_CONF=/dev/null
+toolchains=("$STAGING_DIR"/toolchain-aarch64_cortex-a53_*/bin/aarch64-openwrt-linux-gcc)
+[[ ${#toolchains[@]} == 1 && -x ${toolchains[0]} ]]
+CROSS_COMPILE=${toolchains[0]%gcc}
 cd "$(dirname "$0")/.."
-out=$PWD/build/packages
+root=$PWD
 arch=aarch64_cortex-a53
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-mkdir -p "$out" "$work"/{zmeshd,zmeshd-ir,zmesh-ctl,luci-app-zmesh}
+mkdir -p "$work"/{zmeshd,zmeshd-ir,zmesh-ctl,luci-app-zmesh}
 mkdir "$work/source"
 cp -R zmesh luci-app-zmesh "$work/source/"
 cd "$work/source"
@@ -20,10 +29,16 @@ cli=$work/zmesh-ctl
 ui=$work/luci-app-zmesh
 mkdir -p "$ir"/usr/{lib/zmesh/modules,share/zmesh/profiles} "$daemon"/usr/sbin "$cli"/usr/bin
 cd zmesh
-version=$(sed -n 's/^PKG_VERSION:=//p' Makefile)-r$(sed -n 's/^PKG_RELEASE:=//p' Makefile)
+version=$(sed -n 's/^PKG_VERSION:=//p' version.mk)-r$(sed -n 's/^PKG_RELEASE:=//p' version.mk)
+out="$root/build/packages/$version"
+mkdir -p "$out"
+mkdir "$work/public"
+"$openssl" ec -in "$SIGN_KEY" -pubout -out "$work/public/zmesh-sgou-release.pem"
+tr -d '\r' < "$root/packaging/zmesh-sgou-release.pem" | cmp "$work/public/zmesh-sgou-release.pem" -
+install -m644 "$work/public/zmesh-sgou-release.pem" "$out/"
 # Reuse the full upstream module registry. No runtime plugins required.
-make -s -f Makefile.standalone -f - CC="$cc" IR="$ir" DAEMON="$daemon" CLI="$cli" package-bins <<'MAKE'
-package-bins: CFLAGS = -std=gnu11 -Os -Wall -Wextra -Iinclude -mcpu=cortex-a53 -DZMESH_STATIC_ONLY -fstack-protector-strong -Wl,-z,relro,-z,now
+make -s -f Makefile.standalone -f - CC="$cc" IR="$ir" DAEMON="$daemon" CLI="$cli" \
+    CFLAGS='-std=gnu11 -Os -Wall -Wextra -Iinclude -mcpu=cortex-a53 -DZMESH_STATIC_ONLY -fstack-protector-strong -Wl,-z,relro,-z,now' package-bins <<'MAKE'
 package-bins:
 	$(CC) $(CFLAGS) $(BUILTIN_FLAGS) -fPIC -shared -Wl,-soname,libzmeshd_ir.so $(COMMON_SRCS) $(TRANS_SRCS) $(BUILTIN_SRCS) -o $(IR)/usr/lib/libzmeshd_ir.so
 	$(CC) $(CFLAGS) $(BUILTIN_FLAGS) $(DAEMON_SRCS) -L$(IR)/usr/lib -lzmeshd_ir -o $(DAEMON)/usr/sbin/zmeshd
@@ -47,7 +62,7 @@ find "$work"/{zmeshd,zmeshd-ir,zmesh-ctl,luci-app-zmesh} -type d -exec chmod 755
 pack() {
     local name=$1 target=$2 depends=$3 desc=$4
     shift 4
-    unshare -Ur "$APK" mkpkg --no-rootnode --sign-key "$SIGN_KEY" -F "$work/$name" \
+    unshare -Ur "$APK" mkpkg --no-rootnode --sign "$SIGN_KEY" -F "$work/$name" \
         -I "name:$name" -I "version:$version" -I "arch:$target" -I "depends:$depends" \
         -I "description:$desc" -I license:GPL-2.0-only -I url:https://github.com/nvidiaowner/zmesh-sgou \
         "$@" -o "$out/$name-$version.apk"
@@ -61,3 +76,9 @@ pack zmeshd "$arch" "libc ip-bridge zmeshd-ir=$version ucode ucode-mod-uci ucode
     --script "post-upgrade:$work/restart" --script "pre-deinstall:$work/stop"
 pack luci-app-zmesh noarch "luci-base rpcd-mod-ucode zmeshd=$version zmesh-ctl=$version" 'LuCI management for ZMesh SGOU' \
     --script "post-install:$work/reload" --script "post-upgrade:$work/reload" --script "post-deinstall:$work/reload"
+cd "$out"
+packages=(zmeshd-ir-"$version".apk zmeshd-"$version".apk zmesh-ctl-"$version".apk luci-app-zmesh-"$version".apk)
+"$APK" --keys-dir "$work/public" verify "${packages[@]}"
+"$APK" mkndx --keys-dir "$work/public" --sign "$SIGN_KEY" --output packages.adb "${packages[@]}"
+"$APK" --keys-dir "$work/public" verify packages.adb
+"$APK" adbdump --format json packages.adb | "$SDK/scripts/make-index-json.py" -f apk -a "$arch" - > index.json

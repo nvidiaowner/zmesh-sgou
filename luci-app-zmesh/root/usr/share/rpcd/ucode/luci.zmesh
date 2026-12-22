@@ -1730,7 +1730,7 @@ function build_topology_nodes(uci, g, live_status, raw_nodes, acl_mode, acl_list
 			alias: ov.alias || host || model || am,
 			custom_alias: ov.alias || '',
 			ip: ip,
-			fw_ver: r.fw_ver || (ov.inventory_fw ? ov.inventory_fw + ' (登记)' : ''),
+			fw_ver: r.fw_ver || '',
 			hw_ver: r.hw_ver || '',
 			eth_layout: r.eth_layout || '',
 			hops: +(r.hops || 1),

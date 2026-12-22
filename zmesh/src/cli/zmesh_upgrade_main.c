@@ -15,6 +15,7 @@
  */
 
 #define _GNU_SOURCE
+#include "zmesh_common.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -773,6 +774,10 @@ static void print_usage(FILE *fp)
 int main(int argc, char **argv)
 {
 	signal(SIGPIPE, SIG_IGN);
+	if (argc == 2 && !strcmp(argv[1], "--version")) {
+		printf("zmesh-upgrade %s\n", ZMESH_VERSION_STR);
+		return 0;
+	}
 	if (argc < 2) {
 		print_usage(stderr);
 		return 2;

@@ -2,10 +2,9 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=zmesh
-PKG_VERSION:=1.1.1
-PKG_RELEASE:=2
+include $(CURDIR)/version.mk
 PKG_LICENSE:=GPL-2.0-only
-PKG_FILE_DEPENDS:=$(CURDIR)/include $(CURDIR)/src $(CURDIR)/files
+PKG_FILE_DEPENDS:=$(CURDIR)/include $(CURDIR)/src $(CURDIR)/files $(CURDIR)/version.mk
 
 PKG_CONFIG_DEPENDS:= \
 	CONFIG_ZMESH_BUILD_FULL \
@@ -128,7 +127,7 @@ $(eval $(call ZMeshModPackage,zmesh-ext,Optional ZMesh-Ext v1 Bridge (WIP),zmesh
 $(eval $(call ZMeshModPackage,owrt-ubus,Zero-Inject QWRT / OpenWrt ubus-HTTP,owrt_ubus))
 $(eval $(call ZMeshModPackage,aimesh,Zero-Inject QMesh / ASUS AiMesh (F8:32:E4),aimesh))
 
-TARGET_CPPFLAGS += -I$(PKG_BUILD_DIR)/include
+TARGET_CPPFLAGS += -I$(PKG_BUILD_DIR)/include $(ZMESH_VERSION_FLAG)
 TARGET_CFLAGS += -std=gnu11 -Wall -Wextra -Werror -Os
 
 BUILTIN_CFLAGS := -DZMESH_MOD_BUILTIN
