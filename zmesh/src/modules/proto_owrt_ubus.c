@@ -562,6 +562,18 @@ static void wipe_peer(struct owrt_peer *p)
 	p->fd = -1;
 }
 
+#ifndef ZMESH_MOD_BUILTIN
+static void __attribute__((destructor)) release_owrt_peers(void)
+{
+	if (!g_owrt_peers)
+		return;
+	for (size_t i = 0; i < ZMESH_MAX_NODES; ++i)
+		wipe_peer(&g_owrt_peers[i]);
+	free(g_owrt_peers);
+	g_owrt_peers = NULL;
+}
+#endif
+
 static struct owrt_peer *get_or_alloc_peer(const uint8_t al_mac[6])
 {
 	size_t i, free_i = ZMESH_MAX_NODES;

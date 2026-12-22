@@ -99,7 +99,10 @@ start_service() {
 	config_get profile_dir global profile_dir '/usr/share/zmesh/profiles'
 	config_get hook_dir global hook_dir '/usr/libexec/zmesh/hooks.d/roam.d'
 	generate_json_config
-	if [ "$role" != "agent" ]; then
+	local wired
+	config_get_bool wired global controller_only 0
+	[ "$role" != "master" ] || wired=1
+	if [ "$role" != "agent" ] && [ "$wired" = 0 ]; then
 		if [ "$onboard_state" = "configured" ] || [ -n "$psk" ] || [ "$ssid" != "ZMesh" ]; then
 			[ -x /etc/init.d/zmesh-agent ] && /etc/init.d/zmesh-agent stop >/dev/null 2>&1 || true
 		fi
@@ -111,7 +114,11 @@ start_service() {
 	procd_open_instance zmeshd
 	local pair_peer mac section band ch mode
 	config_get pair_peer global pair_peer
+	if [ -n "$pair_peer" ]; then
+		chmod 700 /etc/zmesh/pairing || return 1
+	fi
 	[ -z "$pair_peer" ] || procd_set_param env ZMESH_PAIR_PEER="$pair_peer"
+	[ "$wired" = 0 ] || procd_append_param env ZMESH_CONTROLLER_ONLY=1
 	for mac in $pair_peer; do
 		section="node_$(echo "$mac" | tr 'A-F:' 'a-f_')"
 		for band in 2g 5g; do
@@ -125,13 +132,14 @@ start_service() {
 		--config "$CONF_JSON" \
 		--bridge "$bridge" \
 		--role "$role" \
-		--ssid "$ssid" \
-		--encryption "$enc" \
 		--udp-port "$udp_port" \
 		--mod-dir "$mod_dir" \
 		--profile-dir "$profile_dir" \
 		--hook-dir "$hook_dir"
-	[ -n "$psk" ] && procd_append_param command --psk "$psk"
+	if [ -z "$pair_peer" ]; then
+		procd_append_param command --ssid "$ssid" --encryption "$enc"
+		[ -n "$psk" ] && procd_append_param command --psk "$psk"
+	fi
 	[ -n "$ubus_user" ] && procd_append_param command --ubus-user "$ubus_user"
 	[ -n "$ubus_pass" ] && procd_append_param command --ubus-pass "$ubus_pass"
 	procd_set_param respawn 3600 5 5

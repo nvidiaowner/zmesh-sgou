@@ -946,13 +946,13 @@ static void test_m4_r3_r4_backoff_hysteresis_and_killswitch(void)
 	(void)zmeshd_roam_observe_sta(&st->roam, al_n2, 0, &cli, -76, -72, t + 4000ULL);
 	{
 		uint64_t btm_before = st->roam.soft_btm_sent + st->roam.hard_btm_sent;
-		uint64_t rev_before = st->roam_events;
+		uint64_t rev_before = st->association_roams;
 		zmeshd_run_roam_arbitrator_tick(st, t + 5000ULL);
 		assert(st->roam.soft_btm_sent + st->roam.hard_btm_sent == btm_before);
 
 		/* L0 reactive roam & L1 neighbor synthesis still operate 100%! */
 		handle_logical_sta_roam(st, sta_mid, al_n2, bss_n2, al_n3, bss_n3, t + 6000ULL);
-		assert(st->roam_events > rev_before);
+		assert(st->association_roams > rev_before);
 		assert(st->roam.adj_roam_weight[2][3] == 2);
 		assert(zmeshd_synthesize_nr_for_radio(st, bss_n1, "ZMesh-Arbitrate", 1U,
 						      st->nr_scratch, ZMESH_MAX_NR_ENTRIES, NULL) >= 2U);

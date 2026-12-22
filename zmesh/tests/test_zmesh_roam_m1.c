@@ -13,6 +13,7 @@
  *           concurrency cap = 4), JSON config hot-reload, and FG-ZRM-05 cross-module isolation
  */
 #define ZMESHD_NO_MAIN 1
+#define PAIR_DIR "./pair-test"
 #include "../src/daemon/zmeshd_main.c"
 
 #include <assert.h>
@@ -329,6 +330,10 @@ static void test_m1_r4_out_of_order_0x0001_and_same_ifindex_roam(void)
 	(void)snprintf(init_cli.conn_type, sizeof(init_cli.conn_type), "wifi");
 	init_cli.source_bit = ZMESH_CLI_SRC_OEM_WIFI;
 	host_report_client(st, al_a, &init_cli);
+	struct zmesh_client_ir stale = init_cli;
+	memcpy(stale.bssid, bss_b5, 6);
+	host_report_client(st, al_b, &stale);
+	assert(st->owner_conflicts == 1 && st->node_client_cnt[idx_b] == 0);
 	assert(st->node_client_cnt[idx_a] == 1U);
 	assert(rcap.total_sent == 0U);
 
@@ -346,6 +351,14 @@ static void test_m1_r4_out_of_order_0x0001_and_same_ifindex_roam(void)
 	assert(strcmp(st->node_clients[idx_b][0].info.ip, "192.168.1.88") == 0);
 	assert(strcmp(st->node_clients[idx_b][0].info.band, "5G") == 0);
 	assert(st->node_clients[idx_b][0].info.roam_count == 1U);
+	assert(st->association_roams == 1 && st->port_roams == 0);
+	report_association(st, al_a, &init_cli, true);
+	assert(st->owner_conflicts == 2 && st->node_client_cnt[idx_a] == 0);
+	assert(st->node_client_cnt[idx_b] == 1 && st->association_roams == 1);
+	st->node_clients[idx_b][0].owner_hold_until = 0;
+	host_report_client(st, al_a, &init_cli);
+	assert(st->owner_conflicts == 3 && st->node_client_cnt[idx_a] == 0);
+	assert(st->node_client_cnt[idx_b] == 1 && st->association_roams == 1);
 	assert(rcap.total_sent == 1U);
 	assert(rcap.per_ifidx[2] == 1U);
 	assert(rcap.per_ifidx[5] == 0U);
@@ -542,6 +555,49 @@ static void test_m1_r5_async_hooks_config_and_proto_isolation(void)
 	zmeshd_state_free(st);
 }
 
+static void test_pair_revision(void)
+{
+	char cwd[1024], tmp[] = "/tmp/zmesh-pair-XXXXXX";
+	assert(getcwd(cwd, sizeof(cwd)) && mkdtemp(tmp) && chdir(tmp) == 0);
+	assert(mkdir(PAIR_DIR, 0700) == 0);
+	struct zmeshd_state *st = zmeshd_state_alloc();
+	assert(st);
+	FILE *fp = fopen(PAIR_DIR "/band-1", "w");
+	assert(fp && fputs("lab24\nfixture-24\n", fp) >= 0 && !fclose(fp));
+	fp = fopen(PAIR_DIR "/band-2", "w");
+	assert(fp && fputs("lab5\nfixture-55\n", fp) >= 0 && !fclose(fp));
+	assert(load_pair_profiles(st, "02:00:00:00:00:01 02:00:00:00:00:02"));
+	assert(st->revision == 1 && st->pair_peer_count == 2);
+	fp = fopen(PAIR_DIR "/candidate", "w");
+	assert(fp && fputs("new24\n\nnew5\nshort\n", fp) >= 0 && !fclose(fp));
+	assert(!change_network(st, false) && st->revision == 1);
+	fp = fopen(PAIR_DIR "/candidate", "w");
+	assert(fp && fputs("new24\n\nnew5\nsecond-key\n", fp) >= 0 && !fclose(fp));
+	assert(change_network(st, false) && st->revision == 2);
+	assert(load_network(st) && !strcmp(st->pair_bands[0].passphrase, "fixture-24"));
+	assert(!strcmp(st->pair_bands[1].passphrase, "second-key"));
+	assert(change_network(st, true) && st->revision == 3);
+	assert(load_network(st) && !strcmp(st->pair_bands[0].ssid, "lab24"));
+	assert(!strcmp(st->pair_bands[1].passphrase, "fixture-55"));
+	assert(st->pair_bands[1].akm_mask == ZMESH_AKM_SAE);
+	char response[4096];
+	st->association_roams = 2;
+	st->port_roams = 3;
+	st->association_hooks = 1;
+	rpc_handle_status(st, response, sizeof(response));
+	assert(strstr(response, "lab24") && !strstr(response, "fixture-"));
+	assert(strstr(response, "\"total\":5,\"hooks_executed\":1"));
+	format_roam_status_json(st, response, sizeof(response));
+	assert(strstr(response, "\"association_roams\":2"));
+	assert(strstr(response, "\"datapath\":{\"reactive_migrations\":0,\"roam_events\":3"));
+	zmeshd_state_free(st);
+	unlink(PAIR_DIR "/band-1");
+	unlink(PAIR_DIR "/band-2");
+	unlink(PAIR_DIR "/active");
+	unlink(PAIR_DIR "/candidate");
+	assert(!rmdir(PAIR_DIR) && !chdir(cwd) && !rmdir(tmp));
+}
+
 int main(void)
 {
 	(void)on_signal;
@@ -551,6 +607,7 @@ int main(void)
 	(void)print_usage;
 
 	test_m1_r1_abi_and_ordinals();
+	test_pair_revision();
 	test_m1_r2_r3_datapath_fdb_rarp_brforward();
 	test_m1_r4_out_of_order_0x0001_and_same_ifindex_roam();
 	test_m1_r5_async_hooks_config_and_proto_isolation();

@@ -1,0 +1,9 @@
+{
+  "id": "zte_oem_v2",
+  "vendor": "ZTE",
+  "model": "ZTE OEM v2",
+  "bridge": "br-lan",
+  "rssi_offset_db": 0,
+  "preempt_stop": "",
+  "quirks": "ascii_ruid,split_radio_wsc,topology_without_channel"
+}

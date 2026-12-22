@@ -66,6 +66,8 @@ static zmesh_err_t zte_oem_decode(const struct zmesh_rx_frame *rx,
 		   ZMESH_IR_EV_OEM_TELEMETRY : ZMESH_IR_EV_NODE_SEEN;
 	(void)snprintf(ev->source_proto, sizeof(ev->source_proto), "zte_oem");
 	(void)snprintf(ev->node.vendor, sizeof(ev->node.vendor), "ZTE");
+	if (ver == 2U)
+		strcpy(ev->node.profile_id, "zte_oem_v2");
 	if (!ev->node.model[0])
 		(void)snprintf(ev->node.model, sizeof(ev->node.model), "ZTE-OEM-v%u", (unsigned)ver);
 	(void)snprintf(ev->node.proto_id, sizeof(ev->node.proto_id), "zte_oem");

@@ -566,7 +566,9 @@ return view.extend({
 						E('h3', { 'class': 'zmesh-title' }, _('Protocol & Driver Support')),
 						E('div', { 'class': 'zmesh-sub' }, _('Inspect supported wireless drivers, backhaul modes, and Mesh protocol compatibility'))
 					]),
-					dash.roam_stats ? api.pill('ok', (_('Roaming table refreshes:') + ' ') + (dash.roam_stats.events || 0) + (' ' + _('times (FDB') + ' ') + (dash.roam_stats.flushed_fdb || 0) + ' / Flow ' + (dash.roam_stats.flushed_flows || 0) + ')') : ''
+					dash.roam_stats ? api.pill('ok', '无线关联 ' + dash.roam_stats.association_roams +
+						' · 端口迁移 ' + dash.roam_stats.port_roams + ' · Hook ' + dash.roam_stats.hooks_executed +
+						' · FDB ' + dash.roam_stats.flushed_fdb) : ''
 				]),
 				vendorRows.length ? E('div', { 'class': 'zmesh-table-wrap', 'style': 'margin-bottom:14px;' }, [
 					E('table', { 'class': 'zmesh-table' }, [

@@ -107,6 +107,7 @@ int main(int argc, char **argv)
 		argi += 2;
 	}
 	if (argi >= argc || strcmp(argv[argi], "--help") == 0) {
+		puts("Dual-band controller: zmesh-ctl renew [retry|rollback]");
 		printf("Usage: zmesh-ctl [--sock PATH] "
 		       "<status|dashboard|roam-status|modules|reload-modules|nodes|sync [SSID]|pair [start|stop]|node-action AL_MAC ACTION [EXTRA_JSON]|adopt HOST [--proto PROTO] [--user USER] [--pass PASS] [--port PORT] [--mac AL_MAC] [PROFILE]|roam STA_MAC [DST_BSSID]|--version>\n");
 		return 0;
@@ -129,6 +130,13 @@ int main(int argc, char **argv)
 	}
 	if (strcmp(argv[argi], "nodes") == 0) {
 		return send_rpc(sock, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"zmesh.nodes.list\"}\n");
+	}
+	if (strcmp(argv[argi], "renew") == 0) {
+		const char *action = argi + 1 < argc ? argv[argi + 1] : "retry";
+		if (strcmp(action, "retry") && strcmp(action, "apply") && strcmp(action, "rollback"))
+			return 2;
+		snprintf(req, sizeof(req), "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"zmesh.renew\",\"params\":{\"action\":\"%s\"}}\n", action);
+		return send_rpc(sock, req);
 	}
 	if (strcmp(argv[argi], "sync") == 0) {
 		const char *ssid = (argi + 1 < argc) ? argv[argi + 1] : "";

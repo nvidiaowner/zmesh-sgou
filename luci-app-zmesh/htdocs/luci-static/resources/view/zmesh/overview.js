@@ -49,7 +49,6 @@ return view.extend({
 		var mode11r = String(re.roam_11r_mode || 'auto');
 		var mdid = String(re.mdid || '5a4d').toUpperCase();
 		var reactiveMig = Number(dp.reactive_migrations || 0);
-		var idemSupp = Number(dp.idem_suppressed || 0);
 		var fdbFlushes = Number(dp.fdb_flushes || 0);
 		var rarpSent = Number(dp.rarp_sent || 0);
 		var softBtm = Number(st.soft_btm_sent || 0);
@@ -120,9 +119,9 @@ return view.extend({
 					E('div', { 'class': 'zmesh-roam-kpi-note' }, _('Hysteresis') + ' ' + String(re.roam_hysteresis || 8) + ' dB · ' + (re.roam_auto_steer !== false ? _('Auto-Steer ON') : _('Auto-Steer OFF')))
 				]),
 				E('div', { 'class': 'zmesh-roam-kpi' }, [
-					E('div', { 'class': 'zmesh-roam-kpi-label' }, _('L0 <1ms Zero-Blackhole Flush')),
-					E('div', { 'class': 'zmesh-roam-kpi-val' }, 'FDB ' + fdbFlushes + ' / RARP ' + rarpSent),
-					E('div', { 'class': 'zmesh-roam-kpi-note' }, _('Migrations') + ' ' + reactiveMig + ' · ' + _('Dedup') + ' ' + idemSupp)
+					E('div', { 'class': 'zmesh-roam-kpi-label' }, _('无线关联变化 / 桥端口迁移')),
+					E('div', { 'class': 'zmesh-roam-kpi-val' }, Number(re.association_roams || 0) + ' / ' + reactiveMig),
+					E('div', { 'class': 'zmesh-roam-kpi-note' }, 'FDB ' + fdbFlushes + ' · RARP ' + rarpSent + ' · 忽略冲突 ' + Number(re.owner_conflicts || 0))
 				]),
 				E('div', { 'class': 'zmesh-roam-kpi' }, [
 					E('div', { 'class': 'zmesh-roam-kpi-label' }, _('L2 Two-Phase BTM Steering')),
@@ -848,8 +847,11 @@ return view.extend({
 							'type': 'button',
 							'class': 'zmesh-btn',
 							'click': function() {
-								api.meshAction({ cmd: 'sync_all' }).then(function() {
-									ui.addTimeLimitedNotification(null, E('p', {}, _('Configuration sync dispatched to online agents')), 3000, 'notice');
+								api.meshAction({ cmd: 'sync_all' }).then(function(result) {
+									if (!result.ok) throw new Error(result.error || '同步失败');
+									ui.addTimeLimitedNotification(null, E('p', {}, _('下发已启动，请在无线配置页查看各节点结果')), 4000, 'notice');
+								}).catch(function(e) {
+									ui.addNotification(null, E('p', {}, e.message), 'error');
 								});
 							}
 						}, _('Sync Config')),

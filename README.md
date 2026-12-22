@@ -1,4 +1,14 @@
-# ZMesh — 打破品牌围墙的跨厂商 Wi-Fi Mesh 控制端与 802.11k/v/r 无缝漫游引擎
+# ZMesh SGOU · 中兴有线 Mesh 控制器
+
+**[下载正式包](https://github.com/nvidiaowner/zmesh-sgou/releases/latest) · [安装、双频改密与回滚](docs/SGOU.md) · [上游项目](https://github.com/fxfall/zmesh)**
+
+SGOU 分支针对 OpenWrt / ImmortalWrt 主控、交换机下挂多台中兴原厂 AP 的场景。主控可以只走有线，2.4 GHz 使用 WPA2，5 GHz 使用 WPA3。已在问天 BE7200 Pro+ 上验证双频 WSC 下发、终端遥测和 BTM 回报。
+
+发布包面向 ImmortalWrt 25.12 的 `aarch64_cortex-a53`，使用 APK v3。中兴节点请启用 **MESH 兼容**、选择 **副路由**。已登记的双频节点用无线配置页或 `zmesh-ctl renew` 下发，不使用下方上游单 SSID 示例。
+
+下方为上游功能说明。实际可用能力取决于设备固件；中兴 OEM 模式未验证 802.11r、远程重启、LED 和信道修改。
+
+## 上游 ZMesh 功能说明
 
 **简体中文** | [English](README_EN.md)
 

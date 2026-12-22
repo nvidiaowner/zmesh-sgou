@@ -285,6 +285,38 @@ function call_ctl(args) {
 	return { ok: true, daemon_online: true, result: parsed ? parsed.result : {} };
 }
 
+function renew_network(p) {
+	const action = p.renew_action;
+	if (!(action in [ 'apply', 'retry', 'rollback' ]))
+		return { ok: false, error: '请重新打开双频配置页' };
+	const path = '/etc/zmesh/pairing/candidate';
+	if (action == 'apply') {
+		let data = '';
+		for (let suffix in [ '', '_5g' ]) {
+			const name = trim('' + (p['ssid' + suffix] ?? ''));
+			const pass = '' + (p['key' + suffix] ?? '');
+			if (!length(name) || length(name) > 32 || match(name + pass, /[[:cntrl:]]/))
+				return { ok: false, error: '名称须为 1–32 字节，名称和密码不能有控制字符' };
+			if (length(pass) && (length(pass) < 8 || length(pass) > 63))
+				return { ok: false, error: '密码须为 8–63 字节，留空沿用原密码' };
+			data += name + '\n' + pass + '\n';
+		}
+		if (writefile(path, data) != length(data) || !chmod(path, 0600)) {
+			unlink(path);
+			return { ok: false, error: '无法写入配网目录' };
+		}
+	}
+	const r = call_ctl([ 'renew', action ]);
+	if (action == 'apply')
+		unlink(path);
+	if (!r.ok) {
+		const errors = { busy: '配对或下发进行中', agent_offline: '有副路由离线，未开始下发',
+			profile_write_failed: '配置写入失败或上一版不存在', send_failed: '发送失败，请检查连接后重新下发' };
+		return { ok: false, error: errors[r.error] || r.error };
+	}
+	return r.result;
+}
+
 function sync_local_wifi(force) {
 	if (access('/usr/libexec/zmesh/sync-local-wifi'))
 		system(force ? '/usr/libexec/zmesh/sync-local-wifi --force >/dev/null 2>&1' : '/usr/libexec/zmesh/sync-local-wifi >/dev/null 2>&1');
@@ -1434,7 +1466,9 @@ function build_topology_nodes(uci, g, live_status, raw_nodes, acl_mode, acl_list
 	const acl_set = {};
 	for (let m in acl_list)
 		acl_set[m] = true;
-	const wifi_info = read_local_wireless(net_maps, g, client_meta, acl_mode, acl_set);
+	const wired = g.controller_only == '1' || g.role == 'master';
+	const wifi_info = wired ? { radios: [], wifi_clients: [], has_triband_5gh: false }
+		: read_local_wireless(net_maps, g, client_meta, acl_mode, acl_set);
 	const overrides = read_node_overrides(uci);
 
 	uci.load('system');
@@ -1454,7 +1488,7 @@ function build_topology_nodes(uci, g, live_status, raw_nodes, acl_mode, acl_list
 	const ctrl_mac = get_local_controller_id(g, live_status);
 	const ctrl_ov = lookup_override(overrides, ctrl_mac);
 	const local_role = canonical_role(live_status?.role || g.role || 'controller');
-	const has_local_wifi = (length(wifi_info.radios) > 0 || length(glob('/sys/class/ieee80211/phy*') || []) > 0);
+	const has_local_wifi = !wired && (length(wifi_info.radios) > 0 || length(glob('/sys/class/ieee80211/phy*') || []) > 0);
 	const eff_local_role = (!has_local_wifi && (local_role == 'controller' || local_role == 'auto')) ? 'master' : local_role;
 	const local_driver = has_local_wifi ? wifi_info.driver : 'ac-wired';
 	const has_local_leds = has_panel_leds();
@@ -1696,7 +1730,7 @@ function build_topology_nodes(uci, g, live_status, raw_nodes, acl_mode, acl_list
 			alias: ov.alias || host || model || am,
 			custom_alias: ov.alias || '',
 			ip: ip,
-			fw_ver: r.fw_ver || '',
+			fw_ver: r.fw_ver || (ov.inventory_fw ? ov.inventory_fw + ' (登记)' : ''),
 			hw_ver: r.hw_ver || '',
 			eth_layout: r.eth_layout || '',
 			hops: +(r.hops || 1),
@@ -1712,7 +1746,7 @@ function build_topology_nodes(uci, g, live_status, raw_nodes, acl_mode, acl_list
 			rx_ifname: bh_port,
 			host_port_mbps: bh_spd,
 			parent_node_id: ctrl_mac,
-			link_rssi_dbm: link_rssi,
+			link_rssi_dbm: item.norm_bh == 'wired' ? null : link_rssi,
 			link_tx_mbps: +(r.link_tx_mbps || bh_spd || 0),
 			link_rx_mbps: +(r.link_rx_mbps || bh_spd || 0),
 			light_state: lstate,
@@ -2201,7 +2235,7 @@ const methods = {
 			const raw_rs = (type(live.roam_stats) == 'object') ? live.roam_stats : {};
 			const rs_ev = +(raw_rs.total ?? live.roam_events ?? 0);
 			const rs_hooks = +(raw_rs.hooks_executed ?? 0);
-			const ssid_base = g.ssid || live.ssid || 'ZMesh';
+			const ssid_base = g.pair_peer ? live.ssid : (g.ssid || live.ssid || 'ZMesh');
 			const sfx = g.essid_suffix || '-5G';
 			const arch = (g.arch_mode in VALID_ARCH_MODES) ? g.arch_mode : 'zmesh_hybrid';
 			const woe_en = opt_bool(g, 'fast_roam_offload', 'woe_offload', true);
@@ -2235,7 +2269,7 @@ const methods = {
 				controller_ip: topo.controller_ip,
 				local_node_id: topo.local_node_id,
 				ssid: ssid_base,
-				ssid_5g: g.ssid_5g || (ssid_base + sfx),
+				ssid_5g: g.pair_peer ? live.ssid_5g : (g.ssid_5g || (ssid_base + sfx)),
 				ssid_5gh: g.ssid_5gh || '',
 				smart_connect: g.smart_connect != '0',
 				essid_suffix: sfx,
@@ -2244,8 +2278,8 @@ const methods = {
 				led_enabled: is_local_leds_on(g),
 				iot_enabled: g.iot_enabled == '1',
 				iot_ssid: g.iot_ssid || (ssid_base + '-IoT'),
-				encryption: g.encryption || 'sae-mixed',
-				encryption_5g: g.encryption_5g || g.encryption || 'sae-mixed',
+				encryption: g.pair_peer ? 'psk2' : (g.encryption || 'sae-mixed'),
+				encryption_5g: g.pair_peer ? 'sae' : (g.encryption_5g || g.encryption || 'sae-mixed'),
 				encryption_5gh: g.encryption_5gh || g.encryption_5g || g.encryption || 'sae-mixed',
 				guest_enabled: g.guest_enabled == '1',
 				acl_mode: acl_mode,
@@ -2292,8 +2326,13 @@ const methods = {
 				})(),
 				roam_stats: {
 					events: rs_ev,
-					flushed_fdb: +(raw_rs.flushed_fdb ?? rs_hooks),
-					flushed_flows: +(raw_rs.flushed_flows ?? rs_hooks),
+					flushed_fdb: +(raw_rs.fdb_flushes ?? 0),
+					flushed_flows: raw_rs.flushed_flows ?? null,
+					association_roams: +(raw_rs.association_roams || 0),
+					port_roams: +(raw_rs.port_roams || 0),
+					owner_conflicts: +(raw_rs.owner_conflicts || 0),
+					association_hooks: +(raw_rs.association_hooks || 0),
+					port_hooks: +(raw_rs.port_hooks || 0),
 					total: rs_ev,
 					hooks_executed: rs_hooks,
 					last_mac: raw_rs.last_mac || '',
@@ -2348,10 +2387,11 @@ const methods = {
 			uci.load('zmesh');
 			const g = uci.get_all('zmesh', 'global') || {};
 			const legacy_steer = +(g.roam_rssi_threshold || g.rssi_steer_threshold || -74);
-			let key_val = read_passphrase(g);
-			let ssid_base = g.ssid || 'ZMesh';
-			let enc_base = g.encryption || 'sae-mixed';
-			if (length(key_val) == 0 && (!g.ssid || g.ssid == 'ZMesh')) {
+			const dual = g.pair_peer ? (call_ctl([ 'status' ]).result || {}) : null;
+			let key_val = dual ? '' : read_passphrase(g);
+			let ssid_base = dual ? dual.ssid : (g.ssid || 'ZMesh');
+			let enc_base = dual ? 'psk2' : (g.encryption || 'sae-mixed');
+			if (!dual && length(key_val) == 0 && (!g.ssid || g.ssid == 'ZMesh')) {
 				try {
 					uci.load('wireless');
 					let found_ap = null;
@@ -2403,6 +2443,7 @@ const methods = {
 
 			return {
 				enabled: g.enabled == '1',
+				dual: dual,
 				arch_mode: (g.arch_mode in VALID_ARCH_MODES) ? g.arch_mode : 'zmesh_hybrid',
 				role: canonical_role(g.role || 'controller'),
 				onboard_state: g.onboard_state || (g.enabled == '1' ? 'standalone' : 'unconfigured'),
@@ -2412,9 +2453,9 @@ const methods = {
 				ssid: ssid_base,
 				key: key_val,
 				encryption: enc_base,
-				ssid_5g: g.ssid_5g || (ssid_base + sfx),
-				key_5g: (g.key_5g != null) ? ('' + g.key_5g) : key_val,
-				encryption_5g: g.encryption_5g || enc_base,
+				ssid_5g: dual ? dual.ssid_5g : (g.ssid_5g || (ssid_base + sfx)),
+				key_5g: dual ? '' : ((g.key_5g != null) ? ('' + g.key_5g) : key_val),
+				encryption_5g: dual ? 'sae' : (g.encryption_5g || enc_base),
 				ssid_5gh: g.ssid_5gh || '',
 				key_5gh: (g.key_5gh != null) ? ('' + g.key_5gh) : ((g.key_5g != null) ? ('' + g.key_5g) : key_val),
 				encryption_5gh: g.encryption_5gh || g.encryption_5g || enc_base,
@@ -2574,8 +2615,8 @@ const methods = {
 				tp_dec_ok: tp_ok,
 				tp_dec_frag_ok: 0,
 				tp_dec_fail: 0,
-				btm_report_ok: +(live.roam_stats?.hooks_executed || 0),
-				btm_report_reject: 0,
+				btm_report_ok: +(live.roam_stats?.btm_accepted || 0),
+				btm_report_reject: +(live.roam_stats?.btm_rejected || 0),
 				entries: entries,
 				air_candidates: [],
 				pair_progress: (type(live.pair_progress) == 'array') ? live.pair_progress : []
@@ -2634,6 +2675,10 @@ const methods = {
 		args: { payload: {} },
 		call: function(req) {
 			const p = (type(req.args?.payload) == 'object') ? req.args.payload : {};
+			const current = cursor();
+			current.load('zmesh');
+			if (current.get('zmesh', 'global', 'pair_peer'))
+				return renew_network(p);
 			const want_en = !!p.enabled;
 			const arch = (p.arch_mode in VALID_ARCH_MODES) ? p.arch_mode : 'zmesh_hybrid';
 			const role = canonical_role(p.role || 'controller');
@@ -3272,6 +3317,8 @@ const methods = {
 			}
 
 			if (cmd == 'sync_all') {
+				if (g.pair_peer)
+					return renew_network({ renew_action: 'retry' });
 				sync_local_wifi(true);
 				const ssid = g.ssid || '';
 				const r = zmesh_call_ready(length(ssid) > 0 ? [ 'sync', ssid ] : [ 'sync' ]);

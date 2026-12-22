@@ -587,7 +587,7 @@ return view.extend({
 					var bKey = normBandKey(r);
 					var bTag = (bKey === '5gh') ? '5G-H' : ((r.subband === '5gl') ? '5G-L' : (bKey === '2g' ? '2.4G' : bKey.toUpperCase()));
 					var utilStr = (r.chan_util_pct && Number(r.chan_util_pct) > 0) ? (' · ' + _('Load') + ' ' + r.chan_util_pct + '%') : '';
-					var pwrStr = r.txpower_label ? _(r.txpower_label) : ((r.txpower && Number(r.txpower) > 0) ? (r.txpower + 'dBm') : _('Auto Power'));
+					var pwrStr = r.txpower_label ? _(r.txpower_label) : ((r.txpower && Number(r.txpower) > 0) ? (r.txpower + 'dBm') : _('功率未上报'));
 					return bTag + ': ' + (r.disabled ? _('Disabled') : ('CH ' + r.channel + ' · ' + r.htmode + ' · ' + pwrStr + utilStr));
 				}).join('  |  ') || _('Waiting for wireless radio capability report...');
 			}

@@ -155,7 +155,8 @@ const uci = confdir ? cursor(confdir) : cursor();
 uci.load('zmesh');
 const g = uci.get_all('zmesh', 'global') || {};
 
-if (g.enabled != '1' || g.role == 'agent' || g.fttr_slave == '1')
+if (g.enabled != '1' || g.role == 'agent' || g.role == 'master' ||
+    g.controller_only == '1' || g.fttr_slave == '1')
 	exit(0);
 
 const ssid = trim('' + (g.ssid || ''));
