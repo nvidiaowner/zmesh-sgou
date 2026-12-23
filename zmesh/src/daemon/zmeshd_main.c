@@ -5336,6 +5336,9 @@ static void zmeshd_no_main_keep_refs(void)
 	(void)open_ipc_socket;
 	(void)serve_client;
 	(void)print_usage;
+#ifndef ZMESH_NO_WSC
+	(void)load_pair_profiles;
+#endif
 	(void)zmeshd_load_cluster_ft_state;
 	(void)zmeshd_reconcile_11k_neighbors;
 	(void)zmeshd_run_roam_arbitrator_tick;
