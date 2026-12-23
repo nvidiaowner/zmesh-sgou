@@ -1002,8 +1002,32 @@ static void test_m4_r3_r4_backoff_hysteresis_and_killswitch(void)
 	printf("[PASS] M4-R3 & M4-R4: 0x8015 45s/120s/30m backoff, -58dBm unlock, 600s zero ping-pong, token bucket & kill-switch\n");
 }
 
+static void test_topology_response_fragments(void)
+{
+	struct zmeshd_state *st = calloc(1, sizeof(*st));
+	const uint8_t peer[6] = { 2, 0, 0, 0, 0, 1 };
+	uint8_t expected[2][803] = { { 11, 3, 32 }, { 12, 3, 32 } };
+	assert(st);
+	for (size_t i = 0; i < 2; i++) {
+		memset(expected[i] + 3, (int)i + 1, 800);
+		memcpy(st->tx_frag_buf + i * 803, expected[i], 803);
+		reset_l2_capture();
+		assert(host_send_cmdu_frag(st, peer, ZMESH_CMDU_TOPO_RESPONSE, 7, 0,
+					   st->tx_frag_buf, (i + 1) * 803) == ZMESH_OK);
+		assert(g_l2_cnt == i + 1);
+		for (size_t j = 0; j <= i; j++) {
+			assert(g_l2_cap[j].len == ZMESH_1905_HDR_LEN + 803 + 3);
+			assert(g_l2_cap[j].buf[6] == j);
+			assert(memcmp(g_l2_cap[j].buf + ZMESH_1905_HDR_LEN, expected[j], 803) == 0);
+		}
+	}
+	reset_l2_capture();
+	free(st);
+}
+
 int main(void)
 {
+	test_topology_response_fragments();
 	test_m4_r1_r2_seven_protocol_matrix();
 	test_m4_r3_r4_backoff_hysteresis_and_killswitch();
 	printf("=== ALL M4 7-PROTOCOL ROAMING MATRIX & COUNTER-PROOF TESTS PASSED ===\n");

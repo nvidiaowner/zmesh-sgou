@@ -1109,7 +1109,8 @@ static int host_send_cmdu_frag(void *host_ctx, const uint8_t dst_mac[6],
 		size_t chunk = rem;
 		bool is_last;
 		uint8_t fflags;
-		uint8_t *frame = st->tx_frag_buf;
+		/* Topology replies use st->tx_frag_buf as input, including later fragments. */
+		uint8_t frame[ZMESH_1905_HDR_LEN + ZMESH_1905_FRAG_MAX + 3U];
 		zmesh_err_t rc;
 
 		if (rem > ZMESH_1905_FRAG_MAX) {
