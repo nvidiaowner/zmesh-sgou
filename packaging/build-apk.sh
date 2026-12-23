@@ -49,6 +49,7 @@ MAKE
 "$strip" "$ir"/usr/lib/*.so "$daemon"/usr/sbin/* "$cli"/usr/bin/*
 install -m644 src/profiles/*.json "$ir/usr/share/zmesh/profiles/"
 install -Dm600 files/zmesh.config "$daemon/etc/config/zmesh"
+install -Dm644 files/zmeshd.keep "$daemon/lib/upgrade/keep.d/zmeshd"
 install -Dm755 files/zmeshd.init "$daemon/etc/init.d/zmeshd"
 install -Dm755 files/zmesh-wired-setup "$daemon/usr/sbin/zmesh-wired-setup"
 install -Dm755 files/50-zmesh-wps "$daemon/etc/hotplug.d/button/50-zmesh-wps"

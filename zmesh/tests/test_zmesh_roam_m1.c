@@ -441,7 +441,7 @@ static void test_m1_r4_out_of_order_0x0001_and_same_ifindex_roam(void)
 static void test_m1_r5_async_hooks_config_and_proto_isolation(void)
 {
 	struct zmeshd_state *st = zmeshd_state_alloc();
-	char hdir[160], hscript[200], env_out[200], conf_file[200], resp[1024];
+	char hdir[160], hscript[200], env_out[200], conf_file[sizeof(st->conf_path)], resp[1024];
 	FILE *fp;
 	uint64_t t0, elapsed_ms;
 	int ran, i;

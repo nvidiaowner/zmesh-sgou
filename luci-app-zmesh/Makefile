@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 include $(TOPDIR)/rules.mk
 
-LUCI_TITLE:=LuCI support for ZMesh (OpenWrt 25.12)
+LUCI_TITLE:=LuCI support for ZMesh
 LUCI_DEPENDS:=+luci-base +rpcd-mod-ucode +zmeshd +zmesh-ctl
 LUCI_PKGARCH:=all
 

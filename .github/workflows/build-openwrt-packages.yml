@@ -1,0 +1,627 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# 手动触发云编译：使用官方 OpenWrt SDK 交叉编译 ZMesh 主控端软件包
+#   - zmeshd-ir / zmeshd / zmesh-ctl / zmesh-mod-*（7 个协议模块 .so）
+#   - luci-app-zmesh + luci-i18n-zmesh-zh-cn（简体中文语言包）
+#     二者均为 LUCI_PKGARCH:=all / PKGARCH:=all，与包架构无关：
+#     因此放在独立的 luci 作业中，每个发行系列只编译一次，
+#     不随下面的「系列 × 包架构」矩阵重复构建。
+#
+#   OpenWrt 23.05 / 24.10    -> IPK（opkg）
+#   OpenWrt 25.12 / snapshot -> APK（apk-tools）
+#
+# 产物按「包架构」输出，而不是按芯片标签：
+#   zmeshd 是零外部依赖的纯 POSIX C11 程序，同一个包架构（如 aarch64_cortex-a53）
+#   的安装包可同时用于 IPQ6018 / IPQ9570 / MT7988 / MT7622 等全部该架构设备，
+#   因此每个系列只按包架构各编译一次，避免同架构重复打包：
+#     aarch64_cortex-a53     覆盖 IPQ6018 / IPQ807x / IPQ9570 / IPQ5018 / MT7981 / MT7986 / MT7988 / MT7622 / AN7581
+#     arm_cortex-a7_neon-vfpv4（ARMv7）覆盖 IPQ4018 / IPQ4019 / IPQ4029 / MT7623 / 全志 Cortex-A7
+#     arm_cortex-a9_vfpv3-d16（ARMv7）覆盖 Marvell Armada 370 / 380 / 385
+#     arm_cortex-a15_neon-vfpv4（ARMv7）覆盖 IPQ8064 / IPQ8065
+#     arm_cortex-a5_vfpv4（ARMv7）覆盖 AT91 SAMA5D2 / SAMA5D3
+#     arm_xscale（ARMv5TE）覆盖 Marvell Kirkwood 88F628x / 88F6xxx
+#     arm_arm926ej-s（ARMv5TE）覆盖 AT91 SAM9x5 / i.MX23 / i.MX28
+#     mipsel_24kc            覆盖 MT7621 / MT7620 / MT76x8
+#     mips_24kc              覆盖 ath79（QCA9563 / QCA9558 / QCA9531 等）
+#     x86_64                 用于 QEMU / x86 软路由验证
+#   每个包架构都内置了 SDK 候选链（如若无 qualcommax/ipq95xx 这类官方不存在的目标，
+#   则自动改用同包架构的其他官方 SDK 构建），并在作业名与汇总表中标注实际使用的 SDK。
+name: Build OpenWrt IPK/APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      series:
+        description: 'OpenWrt 发行系列（all = 23.05 + 24.10 + 25.12 + snapshot）'
+        type: choice
+        default: '24.10'
+        options:
+          - '24.10'
+          - '25.12'
+          - '23.05'
+          - 'snapshot'
+          - 'all'
+      targets:
+        description: '只构建指定包架构/芯片标签：逗号分隔（如 aarch64_cortex-a53,mt7621），all = 全部'
+        type: string
+        default: 'all'
+      build_luci:
+        description: '同时编译 luci-app-zmesh + 简体中文语言包 luci-i18n-zmesh-zh-cn（arch=all，每系列只编一次）'
+        type: boolean
+        default: true
+      build_full:
+        description: '全量模式（CONFIG_ZMESH_BUILD_FULL：7 个协议模块静态编入 zmeshd-ir）'
+        type: boolean
+        default: true
+      enable_dlopen:
+        description: '运行时 dlopen 加载 /usr/lib/zmesh/modules/*.so（CONFIG_ZMESH_ENABLE_DLOPEN）'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  PKG_DIR_ZMESH: zmesh
+  PKG_DIR_LUCI: luci-app-zmesh
+
+jobs:
+  # 1) 解析发行版本、按包架构去重、探测可用 SDK，生成构建矩阵
+  prepare:
+    name: 解析构建矩阵
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.gen.outputs.matrix }}
+      count: ${{ steps.gen.outputs.count }}
+      luci_matrix: ${{ steps.gen.outputs.luci_matrix }}
+    steps:
+      - name: 生成目标矩阵
+        id: gen
+        env:
+          SERIES_INPUT: ${{ inputs.series }}
+          TARGETS_INPUT: ${{ inputs.targets }}
+        run: |
+          set -euo pipefail
+
+          # 包架构表：包架构 SDK 候选链（;分隔，按序取第一个可用） 覆盖的芯片标签（,分隔）
+          ARCH_TABLE="$(cat <<'EOF'
+          aarch64_cortex-a53 qualcommax/ipq807x;qualcommax/ipq60xx;mediatek/filogic;ipq807x/generic ipq6018,ipq807x,ipq9570,ipq5018,mt7988,mt7986,mt7981,mt7622
+          arm_cortex-a7_neon-vfpv4 ipq40xx/generic;mediatek/mt7623;sunxi/cortexa7 ipq4018,ipq4019,ipq4029,mt7623,sunxi
+          arm_cortex-a15_neon-vfpv4 ipq806x/generic ipq8064,ipq8065
+          arm_cortex-a9_vfpv3-d16 mvebu/cortexa9 armada370,armada380,armada385
+          arm_cortex-a5_vfpv4 at91/sama5 sama5
+          arm_xscale kirkwood/generic kirkwood
+          arm_arm926ej-s at91/sam9x;mxs/generic sam9x,imx23,imx28
+          mipsel_24kc ramips/mt7621;ramips/mt7620;ramips/mt76x8 mt7621,mt7620,mt76x8
+          mips_24kc ath79/generic ath79
+          x86_64 x86/64 x86_64
+          EOF
+          )"
+
+          # 在指定 target/subtarget 的下载目录中查找 x86_64 宿主 SDK
+          SDK_SPEC=""
+          SDK_FILE=""
+          SDK_URL=""
+          sdk_lookup() {
+            local t="$1" s="$2" dir listing f
+            dir="${base}/targets/${t}/${s}"
+            listing="$(curl -fsSL --retry 3 "${dir}/" 2>/dev/null || true)"
+            [ -n "$listing" ] || return 1
+            f="$(printf '%s' "$listing" \
+              | grep -oE 'openwrt-sdk-[A-Za-z0-9._+-]*Linux-x86_64\.tar\.(xz|zst)' \
+              | sort -u | head -n1 || true)"
+            [ -n "$f" ] || return 1
+            SDK_SPEC="${t}/${s}"
+            SDK_FILE="$f"
+            SDK_URL="${dir}/${f}"
+            return 0
+          }
+
+          if [ "$SERIES_INPUT" = "all" ]; then
+            SERIES_LIST="23.05 24.10 25.12 snapshot"
+          else
+            SERIES_LIST="$SERIES_INPUT"
+          fi
+
+          releases_html=""
+          matrix='[]'
+          luci_matrix='[]'
+          count=0
+          skipped=""
+
+          for series in $SERIES_LIST; do
+            if [ "$series" = "snapshot" ]; then
+              base="https://downloads.openwrt.org/snapshots"
+            else
+              if [ -z "$releases_html" ]; then
+                releases_html="$(curl -fsSL --retry 3 https://downloads.openwrt.org/releases/)"
+              fi
+              version="$(printf '%s' "$releases_html" \
+                | grep -oE "href=\"${series//./\\.}\.[0-9]+/\"" \
+                | sed -E 's|^href="||; s|/"$||' \
+                | sort -V | tail -n1 || true)"
+              if [ -z "$version" ]; then
+                echo "::warning::发行系列 ${series} 在 downloads.openwrt.org 不存在，已跳过"
+                skipped="${skipped}- ${series}：发行系列不存在（可能尚未发布）\n"
+                continue
+              fi
+              echo "解析到 OpenWrt ${series} 最新版本：${version}"
+              base="https://downloads.openwrt.org/releases/${version}"
+            fi
+
+            case "$series" in
+              23.05|24.10) flavor="ipk" ;;
+              *)           flavor="apk" ;;
+            esac
+
+            # luci-app-zmesh 与语言包与包架构无关，每个系列只取一个可用 SDK
+            series_sdk_spec=""
+            series_sdk_file=""
+            series_sdk_url=""
+
+            while read -r arch candidates chips; do
+              [ -n "${arch:-}" ] || continue
+              IFS=';' read -r -a cand_list <<< "$candidates"
+              IFS=',' read -r -a chip_list <<< "$chips"
+
+              if [ "$TARGETS_INPUT" != "all" ]; then
+                keep=0
+                IFS=',' read -r -a selected <<< "$TARGETS_INPUT"
+                for item in "${selected[@]}"; do
+                  item="${item//[[:space:]]/}"
+                  [ -n "$item" ] || continue
+                  if [ "$item" = "$arch" ]; then
+                    keep=1
+                  fi
+                  for chip in "${chip_list[@]}"; do
+                    if [ "$item" = "$chip" ]; then
+                      keep=1
+                    fi
+                  done
+                  for candidate in "${cand_list[@]}"; do
+                    if [ "$item" = "$candidate" ]; then
+                      keep=1
+                    fi
+                  done
+                done
+                [ "$keep" -eq 1 ] || continue
+              fi
+
+              SDK_URL=""
+              sdk_spec_used=""
+              for candidate in "${cand_list[@]}"; do
+                if sdk_lookup "${candidate%%/*}" "${candidate##*/}"; then
+                  sdk_spec_used="$SDK_SPEC"
+                  break
+                fi
+              done
+
+              if [ -z "$SDK_URL" ]; then
+                echo "::warning::${series} 无法为包架构 ${arch} 找到可用 SDK，已跳过"
+                skipped="${skipped}- ${series} / ${arch}：候选 SDK 全部不可用\n"
+                continue
+              fi
+
+              # 记录该系列第一个可用 SDK，供 arch=all 的 LuCI 作业复用
+              if [ -z "$series_sdk_url" ]; then
+                series_sdk_spec="$sdk_spec_used"
+                series_sdk_file="$SDK_FILE"
+                series_sdk_url="$SDK_URL"
+              fi
+
+              note=""
+              if [ "$sdk_spec_used" != "${cand_list[0]}" ]; then
+                note=" · 兜底SDK ${sdk_spec_used}"
+              fi
+
+              matrix="$(jq -c \
+                --arg arch "$arch" \
+                --arg series "$series" \
+                --arg chips "$chips" \
+                --arg flavor "$flavor" \
+                --arg sdk_spec "$sdk_spec_used" \
+                --arg sdk_file "$SDK_FILE" \
+                --arg sdk_url "$SDK_URL" \
+                --arg note "$note" \
+                '. + [{arch:$arch, series:$series, chips:$chips, flavor:$flavor, sdk_spec:$sdk_spec, sdk_file:$sdk_file, sdk_url:$sdk_url, note:$note}]' \
+                <<< "$matrix")"
+              count=$((count + 1))
+              SDK_URL=""
+            done <<< "$ARCH_TABLE"
+
+            # 目标过滤导致该系列一个包架构都没命中时，仍用 x86/64 SDK 编 LuCI（arch=all）
+            if [ -z "$series_sdk_url" ] && sdk_lookup x86 64; then
+              series_sdk_spec="$SDK_SPEC"
+              series_sdk_file="$SDK_FILE"
+              series_sdk_url="$SDK_URL"
+            fi
+            SDK_URL=""
+
+            if [ -n "$series_sdk_url" ]; then
+              luci_matrix="$(jq -c \
+                --arg series "$series" \
+                --arg flavor "$flavor" \
+                --arg sdk_spec "$series_sdk_spec" \
+                --arg sdk_file "$series_sdk_file" \
+                --arg sdk_url "$series_sdk_url" \
+                '. + [{series:$series, flavor:$flavor, sdk_spec:$sdk_spec, sdk_file:$sdk_file, sdk_url:$sdk_url}]' \
+                <<< "$luci_matrix")"
+            else
+              echo "::warning::${series} 未找到可用于 LuCI 的 SDK，该系列的 arch=all 包已跳过"
+              skipped="${skipped}- ${series} / luci-app-zmesh：无可用 SDK\n"
+            fi
+          done
+
+          {
+            echo "matrix=${matrix}"
+            echo "count=${count}"
+            echo "luci_matrix=${luci_matrix}"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## 构建矩阵：${count} 个「系列 × 包架构」组合"
+            echo ""
+            echo "| 包架构 | 系列 | 覆盖芯片 | 实际 SDK | 格式 |"
+            echo "| --- | --- | --- | --- | --- |"
+            jq -r '.[]? | "| \(.arch) | \(.series) | \(.chips) | \(.sdk_spec) | \(.flavor) |"' <<< "$matrix"
+            echo ""
+            echo "### LuCI（arch=all：luci-app-zmesh + luci-i18n-zmesh-zh-cn，每系列只编一次）"
+            echo ""
+            echo "| 系列 | 实际 SDK | 格式 |"
+            echo "| --- | --- | --- |"
+            jq -r '.[]? | "| \(.series) | \(.sdk_spec) | \(.flavor) |"' <<< "$luci_matrix"
+            if [ -n "$skipped" ]; then
+              echo ""
+              echo "### 已跳过"
+              echo ""
+              printf '%b' "$skipped"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$count" -eq 0 ]; then
+            echo "::error::没有可构建的目标，请检查 series / targets 输入"
+            exit 1
+          fi
+
+  # 2) 每个「系列 × 包架构」并行：下载 SDK -> 注入包源码与配置 -> 编译 -> 上传 IPK/APK
+  build:
+    name: ${{ matrix.series }} · ${{ matrix.arch }}${{ matrix.note }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装宿主构建依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            build-essential bc bzip2 file gawk gettext git \
+            libncurses-dev libssl-dev python3 rsync unzip wget \
+            xz-utils zlib1g-dev zstd
+
+      - name: 下载并解压 OpenWrt SDK
+        env:
+          SDK_URL: ${{ matrix.sdk_url }}
+          SDK_FILE: ${{ matrix.sdk_file }}
+        run: |
+          set -euo pipefail
+          echo "SDK: ${SDK_URL}"
+          mkdir -p "$RUNNER_TEMP/sdk-dl" "$RUNNER_TEMP/sdk"
+          rm -rf "$RUNNER_TEMP/sdk"/*
+          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" "$SDK_URL"
+          case "$SDK_FILE" in
+            *.tar.zst) tar --zstd -xf "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" -C "$RUNNER_TEMP/sdk" ;;
+            *.tar.xz)  tar -xJf  "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" -C "$RUNNER_TEMP/sdk" ;;
+            *)         tar -xf   "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" -C "$RUNNER_TEMP/sdk" ;;
+          esac
+          rm -f "$RUNNER_TEMP/sdk-dl/${SDK_FILE}"
+          ls -1 "$RUNNER_TEMP/sdk"
+
+      - name: 注入软件包源码与编译配置
+        env:
+          BUILD_FULL: ${{ inputs.build_full }}
+          ENABLE_DLOPEN: ${{ inputs.enable_dlopen }}
+        run: |
+          set -euo pipefail
+          sdk_dirs=("$RUNNER_TEMP"/sdk/*/)
+          SDK_DIR="${sdk_dirs[0]%/}"
+          echo "SDK_DIR=${SDK_DIR}" >> "$GITHUB_ENV"
+
+          rm -rf "$SDK_DIR/package/${PKG_DIR_ZMESH}"
+          cp -a "$GITHUB_WORKSPACE/${PKG_DIR_ZMESH}" "$SDK_DIR/package/${PKG_DIR_ZMESH}"
+
+          cd "$SDK_DIR"
+          cp -n feeds.conf.default feeds.conf 2>/dev/null || true
+
+          {
+            echo "CONFIG_PACKAGE_zmeshd-ir=m"
+            echo "CONFIG_PACKAGE_zmeshd=m"
+            echo "CONFIG_PACKAGE_zmesh-ctl=m"
+            for mod in easymesh tplink-tpds zte-oem zml2 zmesh-ext owrt-ubus aimesh; do
+              echo "CONFIG_PACKAGE_zmesh-mod-${mod}=m"
+            done
+            if [ "$BUILD_FULL" = "true" ]; then
+              echo "CONFIG_ZMESH_BUILD_FULL=y"
+            else
+              echo "# CONFIG_ZMESH_BUILD_FULL is not set"
+            fi
+            if [ "$ENABLE_DLOPEN" = "true" ]; then
+              echo "CONFIG_ZMESH_ENABLE_DLOPEN=y"
+            else
+              echo "# CONFIG_ZMESH_ENABLE_DLOPEN is not set"
+            fi
+          } >> .config
+
+          make defconfig
+          grep -E 'CONFIG_ZMESH_|CONFIG_PACKAGE_zmesh' .config || true
+
+          # defconfig 若因依赖缺失丢弃目标包，直接失败，避免空跑
+          for sym in CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmesh-ctl; do
+            grep -q "^${sym}=m" .config || { echo "::error::${sym} 未生效，请检查 SDK / 依赖"; exit 1; }
+          done
+
+      - name: 编译 ZMesh 软件包
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          make -j"$(nproc)" package/zmesh/compile V=s 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+          # 个别 SDK 版本的 compile 不触发打包，缺失时显式执行 install
+          if ! compgen -G "bin/packages/*/*/zmeshd*" >/dev/null; then
+            echo "::warning::compile 未产出 zmeshd 安装包，改用 install 目标"
+            make package/zmesh/install V=s 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+          fi
+
+      - name: 收集并重命名 IPK/APK 产物
+        env:
+          SERIES: ${{ matrix.series }}
+          ARCH: ${{ matrix.arch }}
+          FLAVOR: ${{ matrix.flavor }}
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          shopt -s nullglob
+          files=(bin/packages/*/*/*)
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          kept=0
+          for f in "${files[@]}"; do
+            base="$(basename "$f")"
+            case "$base" in
+              zmeshd*|zmesh-*) ;;
+              *) continue ;;
+            esac
+            ext="${base##*.}"
+            case "$ext" in
+              ipk|apk) ;;
+              *) continue ;;
+            esac
+            # IPK 文件名自带包架构；APK 文件名不含架构，需加上 ARCH 避免多架构覆盖
+            if [ "$ext" = "apk" ] || [ "$FLAVOR" = "apk" ]; then
+              cp -v "$f" "$GITHUB_WORKSPACE/artifacts/${SERIES}_${ARCH}_${base}"
+            else
+              cp -v "$f" "$GITHUB_WORKSPACE/artifacts/${SERIES}_${base}"
+            fi
+            kept=$((kept + 1))
+          done
+          if [ "$kept" -eq 0 ]; then
+            echo "::error::未找到任何 zmesh IPK/APK 产物"
+            exit 1
+          fi
+          ls -l "$GITHUB_WORKSPACE/artifacts"
+
+      - name: 上传安装包
+        uses: actions/upload-artifact@v4
+        with:
+          name: zmesh-${{ matrix.series }}-${{ matrix.arch }}
+          path: ${{ github.workspace }}/artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 上传构建日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ matrix.series }}-${{ matrix.arch }}
+          path: ${{ github.workspace }}/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: 写入作业汇总
+        if: always()
+        env:
+          SERIES: ${{ matrix.series }}
+          ARCH: ${{ matrix.arch }}
+          CHIPS: ${{ matrix.chips }}
+          SDK_SPEC: ${{ matrix.sdk_spec }}
+          SDK_URL: ${{ matrix.sdk_url }}
+          FLAVOR: ${{ matrix.flavor }}
+        run: |
+          {
+            echo "### ${SERIES} · ${ARCH}"
+            echo ""
+            echo "- 覆盖芯片：${CHIPS}"
+            echo "- 实际 SDK：\`${SDK_SPEC}\`"
+            echo "- SDK 文件：\`${SDK_URL}\`"
+            echo "- 包格式：${FLAVOR}（安装：\`opkg install <文件>\` / \`apk add --allow-untrusted <文件>\`）"
+            echo ""
+            echo '```'
+            ls -l "$GITHUB_WORKSPACE/artifacts" 2>/dev/null || echo "(无产物)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 3) LuCI 作业：luci-app-zmesh 与 luci-i18n-zmesh-zh-cn 均为 arch=all，
+  #    与目标架构无关，因此不进入上面的「系列 × 包架构」矩阵，
+  #    每个发行系列只编译一次。
+  luci:
+    name: luci · ${{ matrix.series }}
+    needs: prepare
+    if: inputs.build_luci == 'true' || inputs.build_luci == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.luci_matrix) }}
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装宿主构建依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            build-essential bc bzip2 file gawk gettext git \
+            libncurses-dev libssl-dev python3 rsync unzip wget \
+            xz-utils zlib1g-dev zstd
+
+      - name: 下载并解压 OpenWrt SDK
+        env:
+          SDK_URL: ${{ matrix.sdk_url }}
+          SDK_FILE: ${{ matrix.sdk_file }}
+        run: |
+          set -euo pipefail
+          echo "SDK: ${SDK_URL}"
+          # 解压到 $RUNNER_TEMP/sdk（位于仓库 .git 外），避免 luci.mk 的 findrev 向上扫到主仓库 .git 导致语言包版本退化为 0
+          mkdir -p "$RUNNER_TEMP/sdk-dl" "$RUNNER_TEMP/sdk"
+          rm -rf "$RUNNER_TEMP/sdk"/*
+          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" "$SDK_URL"
+          case "$SDK_FILE" in
+            *.tar.zst) tar --zstd -xf "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" -C "$RUNNER_TEMP/sdk" ;;
+            *.tar.xz)  tar -xJf  "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" -C "$RUNNER_TEMP/sdk" ;;
+            *)         tar -xf   "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" -C "$RUNNER_TEMP/sdk" ;;
+          esac
+          rm -f "$RUNNER_TEMP/sdk-dl/${SDK_FILE}"
+          ls -1 "$RUNNER_TEMP/sdk"
+
+      - name: 注入包源码与编译配置
+        run: |
+          set -euo pipefail
+          sdk_dirs=("$RUNNER_TEMP"/sdk/*/)
+          SDK_DIR="${sdk_dirs[0]%/}"
+          echo "SDK_DIR=${SDK_DIR}" >> "$GITHUB_ENV"
+
+          rm -rf "$SDK_DIR/package/${PKG_DIR_ZMESH}" "$SDK_DIR/package/${PKG_DIR_LUCI}"
+          # zmesh 源码仅用于满足 luci-app-zmesh 的 +zmeshd / +zmesh-ctl 依赖符号，不参与本次编译
+          cp -a "$GITHUB_WORKSPACE/${PKG_DIR_ZMESH}" "$SDK_DIR/package/${PKG_DIR_ZMESH}"
+          cp -a "$GITHUB_WORKSPACE/${PKG_DIR_LUCI}" "$SDK_DIR/package/${PKG_DIR_LUCI}"
+
+          cd "$SDK_DIR"
+          cp -n feeds.conf.default feeds.conf 2>/dev/null || true
+
+          # 仅拉取 base 与 luci feed（提供 luci.mk、po2lmo 与 rpcd-mod-ucode），并关闭 CONFIG_ALL 避免重编无关依赖
+          ./scripts/feeds update base luci
+          ./scripts/feeds install -p base rpcd
+          ./scripts/feeds install -p luci luci-base
+
+          {
+            echo "# CONFIG_ALL is not set"
+            echo "# CONFIG_ALL_KMODS is not set"
+            echo "# CONFIG_ALL_NONSHARED is not set"
+            echo "CONFIG_PACKAGE_luci-app-zmesh=m"
+            # luci-i18n-* 为 HIDDEN 包，只能通过 luci-base 的 Translations 开关选中，
+            # 对应 po/zh_Hans -> 包名 luci-i18n-zmesh-zh-cn
+            echo "CONFIG_LUCI_LANG_zh_Hans=y"
+          } >> .config
+
+          make defconfig
+          grep -E 'CONFIG_PACKAGE_luci-(app-zmesh|i18n-zmesh)|CONFIG_LUCI_LANG_zh_Hans' .config || true
+
+          grep -qE '^CONFIG_PACKAGE_luci-app-zmesh=[my]' .config \
+            || { echo "::error::CONFIG_PACKAGE_luci-app-zmesh 未生效（luci feed 或依赖缺失）"; exit 1; }
+          grep -qE '^CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn=[my]' .config \
+            || { echo "::error::简体中文语言包 luci-i18n-zmesh-zh-cn 未生效"; exit 1; }
+
+      - name: 编译 luci-app-zmesh 与简体中文语言包
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          make -j"$(nproc)" package/luci-app-zmesh/compile V=s 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+          # 个别 SDK 版本的 compile 不触发打包，缺失时显式执行 install
+          if ! compgen -G "bin/packages/*/*/luci-app-zmesh*" >/dev/null || \
+             ! compgen -G "bin/packages/*/*/luci-i18n-zmesh*" >/dev/null; then
+            echo "::warning::compile 未产出完整 LuCI/i18n 安装包，改用 install 目标"
+            make package/luci-app-zmesh/install V=s 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+          fi
+
+      - name: 收集 arch=all 产物
+        env:
+          SERIES: ${{ matrix.series }}
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          shopt -s nullglob
+          files=(bin/packages/*/*/*)
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          kept_app=0
+          kept_i18n=0
+          for f in "${files[@]}"; do
+            base="$(basename "$f")"
+            ext="${base##*.}"
+            case "$ext" in
+              ipk|apk) ;;
+              *) continue ;;
+            esac
+            case "$base" in
+              luci-app-zmesh*)
+                cp -v "$f" "$GITHUB_WORKSPACE/artifacts/${SERIES}_${base}"
+                kept_app=$((kept_app + 1))
+                ;;
+              luci-i18n-zmesh*)
+                cp -v "$f" "$GITHUB_WORKSPACE/artifacts/${SERIES}_${base}"
+                kept_i18n=$((kept_i18n + 1))
+                ;;
+              *) continue ;;
+            esac
+          done
+          if [ "$kept_app" -eq 0 ] || [ "$kept_i18n" -eq 0 ]; then
+            echo "::error::产物不完整 (luci-app-zmesh=${kept_app}, luci-i18n-zmesh=${kept_i18n})"
+            exit 1
+          fi
+          ls -l "$GITHUB_WORKSPACE/artifacts"
+
+      - name: 上传安装包
+        uses: actions/upload-artifact@v4
+        with:
+          name: zmesh-luci-${{ matrix.series }}
+          path: ${{ github.workspace }}/artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 上传构建日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-luci-${{ matrix.series }}
+          path: ${{ github.workspace }}/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: 写入作业汇总
+        if: always()
+        env:
+          SERIES: ${{ matrix.series }}
+          SDK_SPEC: ${{ matrix.sdk_spec }}
+          SDK_URL: ${{ matrix.sdk_url }}
+          FLAVOR: ${{ matrix.flavor }}
+        run: |
+          {
+            echo "### LuCI · ${SERIES}（arch=all，全平台通用）"
+            echo ""
+            echo "- 实际 SDK：\`${SDK_SPEC}\`"
+            echo "- SDK 文件：\`${SDK_URL}\`"
+            echo "- 包格式：${FLAVOR}"
+            echo "- 包含：\`luci-app-zmesh\` + \`luci-i18n-zmesh-zh-cn\`（简体中文）"
+            echo ""
+            echo '```'
+            ls -l "$GITHUB_WORKSPACE/artifacts" 2>/dev/null || echo "(无产物)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

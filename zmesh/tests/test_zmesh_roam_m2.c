@@ -138,8 +138,8 @@ struct mock_hapd_twin {
 	volatile int stop;
 	unsigned set_nr_cnt;
 	unsigned rm_nr_cnt;
-	char last_set_nr[256];
-	char last_rm_nr[128];
+	char last_set_nr[1024];
+	char last_rm_nr[1024];
 };
 
 static void *mock_hapd_thread(void *arg)

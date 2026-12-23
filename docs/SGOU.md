@@ -10,8 +10,8 @@
 
 ```sh
 cd /tmp
-tar -xzf zmesh-sgou-1.1.1-r4-aarch64_cortex-a53.tar.gz
-cd zmesh-sgou-1.1.1-r4-aarch64_cortex-a53
+tar -xzf zmesh-sgou-1.1.1-r5-aarch64_cortex-a53.tar.gz
+cd zmesh-sgou-1.1.1-r5-aarch64_cortex-a53
 (
     set -e
     key=zmesh-sgou-release.pem
@@ -39,7 +39,7 @@ zmeshd --version
 zmesh-ctl status | jsonfilter -e '@.result.version' -e '@.result.components'
 ```
 
-安装的包、CLI、升级工具、守护进程和它加载的 IR 库均应为 `1.1.1-r4`。如磁盘已升级但运行态不符，检查启动脚本和服务日志，再重启 zmeshd。`config_revision` 是无线配置版本，不是软件版本。
+安装的包、CLI、升级工具、守护进程和它加载的 IR 库均应为 `1.1.1-r5`。如磁盘已升级但运行态不符，检查启动脚本和服务日志，再重启 zmeshd。`config_revision` 是无线配置版本，不是软件版本。
 
 **从散装版迁移**：先备份原文件、`/etc/config/zmesh` 和 `/etc/zmesh` 到本机安全目录。APK 可能将新启动脚本保留为 `/etc/init.d/zmeshd.apk-new`，核对差异并采用新版启动脚本，保留原 UCI 配置，不要用 `/etc/config/zmesh.apk-new` 覆盖。已有 `pair_peer` 和 `band-1`、`band-2` 文件时跳过初始化，启用 `uci set zmesh.global.controller_only=1; uci commit zmesh` 后执行 `/etc/init.d/zmeshd enable`、`/etc/init.d/zmeshd restart`。
 
@@ -106,4 +106,4 @@ make -C /path/to/luci/modules/luci-base/src po2lmo
 PO2LMO=/path/to/luci/modules/luci-base/src/po2lmo SDK=/path/to/openwrt-sdk SIGN_KEY=/private/private-key.pem bash packaging/build-apk.sh
 ```
 
-私钥应保存在仓库和临时目录之外，限定为发布者可读并安全备份，不要每次构建都重新生成。独立 Fork 应生成自己的密钥，替换 `packaging/zmesh-sgou-release.pem`，并独立公布可信指纹。产物位于 `build/packages/1.1.1-r4/`。
+私钥应保存在仓库和临时目录之外，限定为发布者可读并安全备份，不要每次构建都重新生成。独立 Fork 应生成自己的密钥，替换 `packaging/zmesh-sgou-release.pem`，并独立公布可信指纹。产物位于 `build/packages/1.1.1-r5/`。
